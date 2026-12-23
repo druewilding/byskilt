@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Kit } from "./kit.js";
+import { GROWS, Kit, plant } from "./kit.js";
 import { CANAL, EDGE, GAPS, HARD, PAPER, SHORE, STREETS } from "./layout.js";
 
 // The ground under the town and the country round it. All of it is white on white until the colour comes, so none of it
@@ -63,16 +63,18 @@ export function grassGeometry(place) {
   }
   const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1.4, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -1.4, 0);
   const fx = new Float32Array(geometry.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 0 : 1)); // paper, and snowy
-  return geometry.setAttribute("fx", new THREE.BufferAttribute(fx, 3));
+  const grows = new Float32Array(geometry.attributes.position.count).fill(plant(GROWS.grass, 0));
+  return geometry.setAttribute("fx", new THREE.BufferAttribute(fx, 3)).setAttribute("grows", new THREE.BufferAttribute(grows, 1));
 }
 
 export function tree(random, size, fx) {
   const kit = new Kit();
   const green = random.pick([0x4f7a3a, 0x5d8a42, 0x436b35, 0x6d9448]);
+  const leaves = { ...fx, grows: plant(GROWS.leaves, size * 100) }; // the whole tree turns the same colour
   kit.cylinder(size * 0.05, size * 0.5, 0, 0, 0, 0x5a4636, { ...fx, snow: 0 }, { sides: 6 });
-  kit.blob(size * 0.27, size * 0.3, size * 0.27, 0, size * 0.62, 0, green, fx);
-  kit.blob(size * 0.2, size * 0.2, size * 0.2, size * 0.16, size * 0.5, size * 0.06, green, fx);
-  kit.blob(size * 0.18, size * 0.18, size * 0.18, -size * 0.15, size * 0.52, -size * 0.08, green, fx);
+  kit.blob(size * 0.27, size * 0.3, size * 0.27, 0, size * 0.62, 0, green, leaves);
+  kit.blob(size * 0.2, size * 0.2, size * 0.2, size * 0.16, size * 0.5, size * 0.06, green, leaves);
+  kit.blob(size * 0.18, size * 0.18, size * 0.18, -size * 0.15, size * 0.52, -size * 0.08, green, leaves);
   return kit;
 }
 
@@ -126,7 +128,7 @@ function countryside(kit, random, place) {
     for (const side of [1, -1]) kit.append(paperTree(random, side * (5.6 + -z * 0.42), z, random.between(3.6, 5)));
   }
   const greens = [0x5d8a42, 0x6d9448, 0x4f7a3a, 0x7da354];
-  const hill = (x, z, r, h) => kit.blob(r, h, r * 0.7, x, -1, z, random.pick(greens), PAPER);
+  const hill = (x, z, r, h) => kit.blob(r, h, r * 0.7, x, -1, z, random.pick(greens), { ...PAPER, grows: plant(GROWS.grass, r) });
   if (place.setting === "fjord") {
     // The other side of the water
     for (let x = -560; x <= 560; x += 46) hill(x, -330 - random.between(0, 25), random.between(44, 66), random.between(5, 10) * (place.hills ? 2.2 : 1));

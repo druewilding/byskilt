@@ -7,6 +7,18 @@ import * as THREE from "three";
 //   ink   0 = black on the sign, 1 = white like the sign's paper
 //   glow  how brightly it shines at night (windows, lamps)
 //   snow  how much snow settles on it in winter
+//
+// and `grows`, for anything that changes with the seasons: what kind of plant it is, plus a fraction that decides which of
+// that kind's colours it turns. It is worked out from the colour, unless you say.
+export const GROWS = { nothing: 0, leaves: 1, grass: 2, flowers: 3, grain: 4 };
+const PLANTS = new Map([
+  ...[0x4f7a3a, 0x436b35, 0x5d8a42, 0x3c6231].map((hex) => [hex, GROWS.leaves]),
+  ...[0x6d9448, 0x7da354, 0x6f9a45, 0x9bb65a, 0x86a94e, 0x7d8a5a].map((hex) => [hex, GROWS.grass]),
+  ...[0xe8cf3a, 0xf0d22e].map((hex) => [hex, GROWS.flowers]),
+  [0xd9c27a, GROWS.grain],
+]);
+// Any number will do for the `seed`. The same one always gives the same plant.
+export const plant = (kind, seed) => kind + 0.05 + 0.9 * (Math.abs(seed * 0.618034) % 1);
 
 const flat = (geometry) => (geometry.index ? geometry.toNonIndexed() : geometry).attributes.position.array;
 
@@ -31,6 +43,7 @@ export class Kit {
   normal = [];
   color = [];
   fx = [];
+  grows = [];
   matrix = new THREE.Matrix4();
 
   // Move the origin for whatever is built next. `yaw` turns it to face another way.
@@ -39,7 +52,9 @@ export class Kit {
     return this;
   }
 
-  triangles(points, hex, { ink = 0, glow = 0, snow = 1 } = {}, local) {
+  triangles(points, hex, { ink = 0, glow = 0, snow = 1, grows } = {}, local) {
+    const kind = PLANTS.get(hex);
+    const growing = grows ?? (kind ? plant(kind, this.position.length / 9) : 0);
     colour.set(hex);
     for (let i = 0; i < points.length; i += 9) {
       a.fromArray(points, i);
@@ -55,6 +70,7 @@ export class Kit {
         this.normal.push(n.x, n.y, n.z);
         this.color.push(colour.r, colour.g, colour.b);
         this.fx.push(ink, glow, snow);
+        this.grows.push(growing);
       }
     }
     return this;
@@ -144,7 +160,7 @@ export class Kit {
   }
 
   append(other) {
-    for (const key of ["position", "normal", "color", "fx"]) {
+    for (const key of ["position", "normal", "color", "fx", "grows"]) {
       for (const value of other[key]) this[key].push(value);
     }
     return this;
@@ -155,6 +171,7 @@ export class Kit {
     for (const key of ["position", "normal", "color", "fx"]) {
       geometry.setAttribute(key, new THREE.Float32BufferAttribute(this[key], 3));
     }
+    geometry.setAttribute("grows", new THREE.Float32BufferAttribute(this.grows, 1));
     return geometry;
   }
 }

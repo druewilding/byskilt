@@ -1,4 +1,4 @@
-import { Kit, Skyline } from "./kit.js";
+import { GROWS, Kit, Skyline } from "./kit.js";
 import { buildLand, tree } from "./land.js";
 import { CANAL, EDGE, GAPS, HARD, PAPER, roadRoom, UNIT } from "./layout.js";
 import { buildLandmark } from "./landmarks.js";
@@ -186,7 +186,7 @@ function stall(random) {
     kit.quad([x, 2.1, 0.8], [x + 0.4, 2.1, 0.8], [x + 0.4, 2.6, -0.5], [x, 2.6, -0.5], i % 2 ? stripe : 0xf7f4ec);
   }
   for (let i = 0; i < 7; i++) {
-    kit.blob(0.15, 0.15, 0.15, -0.9 + i * 0.3, 1, 0.1, random.pick([0xd9693f, 0xe9b44c, 0x6d9448, 0xb8422f]), HARD);
+    kit.blob(0.15, 0.15, 0.15, -0.9 + i * 0.3, 1, 0.1, random.pick([0xd9693f, 0xe9b44c, 0x6d9448, 0xb8422f]), { ...HARD, grows: GROWS.nothing });
   }
   return kit;
 }

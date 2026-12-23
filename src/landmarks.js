@@ -1,4 +1,4 @@
-import { Kit } from "./kit.js";
+import { GROWS, Kit } from "./kit.js";
 
 // Everything the towns are known for, built around the origin and facing you. One that is up to about 22 metres wide and
 // 20 tall can usually hide behind the sign.
@@ -204,7 +204,7 @@ function beachHuts(colours, count) {
 }
 
 function hill(k, x, z, r, h, hex) {
-  return k.blob(r, h, r * 0.8, x, 0, z, hex);
+  return k.blob(r, h, r * 0.8, x, 0, z, hex, { grows: GROWS.grass });
 }
 
 // ── Landmarks ───────────────────────────────────────────────────────────────

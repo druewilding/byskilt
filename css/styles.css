@@ -118,8 +118,4 @@ body {
   .panel .klods-input {
     flex: 1;
   }
-
-  .panel .klods-segmented__option {
-    padding-inline: var(--klods-space-2);
-  }
 }

@@ -1,6 +1,23 @@
 import * as THREE from "three";
 import { shared } from "./materials.js";
 
+const RADIANS = Math.PI / 180;
+
+// What it is like in Denmark at this moment, going by the calendar and how high the sun is
+export function rightNow(date = new Date()) {
+  const month = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Copenhagen", month: "numeric" }).format(date));
+  const season = ["winter", "spring", "summer", "autumn"][Math.floor((month % 12) / 3)];
+
+  const [latitude, longitude] = [56, 10.5];
+  const days = (date - Date.UTC(date.getUTCFullYear(), 0, 1)) / 864e5;
+  const tilt = -23.44 * Math.cos(((days + 10) / 365.25) * 2 * Math.PI) * RADIANS;
+  const angle = (((days % 1) * 360 + longitude + 360) % 360) - 180; // from noon, so the afternoon is above 0
+  const up = Math.sin(latitude * RADIANS) * Math.sin(tilt) + Math.cos(latitude * RADIANS) * Math.cos(tilt) * Math.cos(angle * RADIANS);
+  const height = Math.asin(up) / RADIANS;
+  const time = angle < 0 ? (height > 0 ? "day" : "night") : height > 3 ? "day" : height > -8 ? "evening" : "night";
+  return { time, season };
+}
+
 // The light at each time of day
 const TIMES = {
   day: { top: 0x2f6fc0, horizon: 0xbfdcf0, sun: 0xfff1d6, sunlight: 3.7, sky: 0xcfe3ff, earth: 0x9a8f78, ambient: 2, night: 0, paper: 0xffffff, from: [0.55, 0.72, 0.5] },
@@ -26,6 +43,8 @@ const now = {
   ...Object.fromEntries(COLOURS.map((key) => [key, prepared.day[key].clone()])),
   from: prepared.day.from.clone(),
   snow: 0,
+  spring: 0,
+  autumn: 0,
 };
 
 export function makeLights(scene, { shadows = false } = {}) {
@@ -44,18 +63,20 @@ export function makeLights(scene, { shadows = false } = {}) {
 }
 
 // Ease towards the chosen time and season. `step` is 1 to jump straight there.
-export function updateTime(time, winter, step, lights) {
+export function updateTime(time, season, step, lights) {
   const goal = prepared[time];
   for (const key of COLOURS) now[key].lerp(goal[key], step);
   for (const key of NUMBERS) now[key] += (goal[key] - now[key]) * step;
   now.from.lerp(goal.from, step).normalize();
-  now.snow += ((winter ? 1 : 0) - now.snow) * step;
+  for (const [key, when] of [["snow", "winter"], ["spring", "spring"], ["autumn", "autumn"]]) now[key] += ((season === when ? 1 : 0) - now[key]) * step;
 
   shared.uTop.value.copy(now.top);
   shared.uHorizon.value.copy(now.horizon);
   shared.uSun.value.copy(now.from);
   shared.uNight.value = now.night;
   shared.uSnow.value = now.snow;
+  shared.uSpring.value = now.spring;
+  shared.uAutumn.value = now.autumn;
   now.paper.getRGB(shared.uPaper.value, THREE.SRGBColorSpace); // the ink is mixed in after three.js's colour conversion
   for (const { scene, sun, sky } of lights) {
     sun.color.copy(now.sun);

@@ -3,11 +3,11 @@ import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 import { grassGeometry } from "./land.js";
-import { makeLife, makeSnowfall } from "./life.js";
+import { makeFalling, makeLife } from "./life.js";
 import { lambert, shared, skyMaterial, waterMaterial, WAVE_END } from "./materials.js";
 import { TOWNS } from "./places.js";
 import { makeRoadside, makeSign, SIGN, SIGN_MIDDLE } from "./sign.js";
-import { makeLights, updateTime } from "./times.js";
+import { makeLights, rightNow, updateTime } from "./times.js";
 import { buildTown } from "./town.js";
 
 // There are two worlds. Outside, a sign stands in a field. Its white panel is a hole, and through it you see the other
@@ -45,9 +45,9 @@ outside.add(outsideSky, makeRoadside());
 
 const water = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2).translate(0, -0.75, -400), waterMaterial());
 const landMaterial = lambert();
-const snowfall = makeSnowfall();
+const falling = { snow: makeFalling(), autumn: makeFalling({ leaves: true }) };
 const grassMaterial = lambert({ vertexColors: false, color: 0x7da354 });
-inside.add(insideSky, water, snowfall);
+inside.add(insideSky, water, falling.snow, falling.autumn);
 
 // ── Building a town ─────────────────────────────────────────────────────────
 
@@ -298,16 +298,21 @@ function setNear(near) {
 // ── Every frame ─────────────────────────────────────────────────────────────
 
 let time = 40;
-let choice = "day";
-const month = Number(new Intl.DateTimeFormat("en", { timeZone: "Europe/Copenhagen", month: "numeric" }).format());
-let winter = params.has("season") ? params.get("season") === "winter" : month === 12 || month <= 2;
-if (["day", "evening", "night"].includes(params.get("time"))) choice = params.get("time");
-updateTime(choice, winter, 1, lights);
+// Starts as it is in Denmark right now, unless the link says otherwise
+const chosen = rightNow();
+for (const key of ["time", "season"]) {
+  const wanted = params.get(key);
+  const menu = $(key);
+  if ([...menu.options].some((option) => option.value === wanted)) chosen[key] = wanted;
+  menu.value = chosen[key];
+  menu.addEventListener("change", () => (chosen[key] = menu.value));
+}
+updateTime(chosen.time, chosen.season, 1, lights);
 
 function frame(dt) {
   time += dt;
   shared.uTime.value = time;
-  const light = updateTime(choice, winter, 1 - Math.exp(-dt * 2.2), lights);
+  const light = updateTime(chosen.time, chosen.season, 1 - Math.exp(-dt * 2.2), lights);
 
   if (!inTown) travel(dt);
   setLens();
@@ -324,11 +329,13 @@ function frame(dt) {
   else if (inTown && riding) rideAlong(dt);
   else if (inTown) controls.update(dt);
 
-  current.jul.visible = winter;
+  current.jul.visible = chosen.season === "winter";
   current.sign.visible = progress > CROSSED;
-  snowfall.material.uniforms.uTime.value = time;
-  snowfall.material.uniforms.uAmount.value = light.snow * smoothstep(colour, 0.6, 1) * 0.9;
-  snowfall.visible = light.snow > 0.02 && colour > 0.6;
+  for (const [key, points] of Object.entries(falling)) {
+    points.material.uniforms.uTime.value = time;
+    points.material.uniforms.uAmount.value = light[key] * smoothstep(colour, 0.6, 1) * 0.9;
+    points.visible = light[key] > 0.02 && colour > 0.6;
+  }
   for (const sky of [outsideSky, insideSky]) sky.position.copy(camera.position);
 
   // Shadows aren't seen until there's colour
@@ -356,7 +363,7 @@ function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
-  snowfall.material.uniforms.uScale.value = renderer.domElement.height;
+  for (const points of Object.values(falling)) points.material.uniforms.uScale.value = renderer.domElement.height;
 }
 
 // ── Controls ────────────────────────────────────────────────────────────────
@@ -401,16 +408,8 @@ $("surprise").addEventListener("click", () => {
   const others = NAMES.filter((other) => other !== name);
   visit(others[Math.floor(Math.random() * others.length)]);
 });
-for (const input of document.querySelectorAll("input[name=time]")) {
-  input.checked = input.value === choice;
-  input.addEventListener("change", () => (choice = input.value));
-}
-for (const input of document.querySelectorAll("input[name=season]")) {
-  input.checked = (input.value === "winter") === winter;
-  input.addEventListener("change", () => (winter = input.value === "winter"));
-}
 addEventListener("keydown", (event) => {
-  if (event.target.closest("input, button")) return;
+  if (event.target.closest("input, button, select")) return;
   if (event.code === "Space") {
     event.preventDefault();
     if (inTown) toggleRotate();

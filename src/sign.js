@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Kit } from "./kit.js";
+import { GROWS, Kit, plant } from "./kit.js";
 import { lambert } from "./materials.js";
 
 // Sizes in metres. y = 0 is the line the pictogram stands on.
@@ -134,7 +134,7 @@ export function makeRoadside() {
     const y = floor;
     const green = [0x5d8a35, 0x7aa548, 0x8db555][i % 3];
     const tip = [x + lean, y + h, z];
-    kit.triangles([x - w, y, z, x + w, y, z, ...tip], flower ? [0xf5dc3c, 0xe6c82a, 0xfbe75a][i % 3] : green, { snow: 0 });
+    kit.triangles([x - w, y, z, x + w, y, z, ...tip], flower ? [0xf5dc3c, 0xe6c82a, 0xfbe75a][i % 3] : green, { snow: 0, grows: plant(flower ? GROWS.flowers : GROWS.grass, i) });
   }
   const mesh = new THREE.Mesh(kit.geometry(), lambert({ side: THREE.DoubleSide }, { sign: true }));
   group.add(mesh);

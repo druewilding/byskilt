@@ -6,6 +6,8 @@ export const shared = {
   uPaper: { value: new THREE.Color(1, 1, 1) }, // the sign's white, darker at night
   uNight: { value: 0 },
   uSnow: { value: 0 },
+  uSpring: { value: 0 },
+  uAutumn: { value: 0 },
   uTime: { value: 0 },
   uTop: { value: new THREE.Color() },
   uHorizon: { value: new THREE.Color() },
@@ -13,6 +15,31 @@ export const shared = {
 };
 
 export const WAVE_END = 270;
+
+// The plants as they are drawn are the summer ones. This turns them for spring and autumn. See GROWS in kit.js.
+const SEASONS = /* glsl */ `
+  uniform float uSpring, uAutumn;
+  vec3 inSeason(vec3 summer, float grows) {
+    int kind = int(grows);
+    float which = fract(grows);
+    float light = dot(summer, vec3(0.3, 0.6, 0.1));
+    vec3 spring = summer;
+    vec3 autumn = summer;
+    if (kind == 1) {
+      spring = which < 0.14 ? vec3(0.86, 0.45, 0.55) : which < 0.26 ? vec3(0.86, 0.82, 0.76) : summer * vec3(1.55, 1.6, 0.95);
+      autumn = which < 0.28 ? vec3(0.72, 0.36, 0.03) : which < 0.55 ? vec3(0.6, 0.17, 0.02) : which < 0.75 ? vec3(0.36, 0.05, 0.02) : which < 0.88 ? vec3(0.27, 0.13, 0.04) : summer;
+      autumn *= 0.75 + light * 1.6;
+    } else if (kind == 2) {
+      spring = summer * vec3(0.95, 1.22, 0.8);
+      autumn = mix(summer, vec3(0.3, 0.23, 0.07), 0.45);
+    } else if (kind == 3) {
+      autumn = mix(vec3(0.2, 0.11, 0.05), vec3(0.42, 0.28, 0.1), step(0.5, which)); // ploughed, or stubble
+    } else if (kind == 4) {
+      spring = vec3(0.2, 0.42, 0.07);
+      autumn = vec3(0.23, 0.13, 0.06);
+    }
+    return mix(mix(summer, spring, uSpring), autumn, uAutumn);
+  }`;
 
 const REVEAL = /* glsl */ `
   uniform float uWave;
@@ -32,8 +59,9 @@ export function townMaterial(material, { sign = false, fx = true, ink = 0, peopl
       .replace(
         "#include <common>",
         `#include <common>
-        ${fx ? "attribute vec3 fx;" : ""}
+        ${fx ? "attribute vec3 fx;\n        attribute float grows;" : ""}
         varying vec3 vFx;
+        varying float vGrows;
         varying vec3 vWorld;
         varying float vUp;`
       )
@@ -46,6 +74,7 @@ export function townMaterial(material, { sign = false, fx = true, ink = 0, peopl
         #endif
         vWorld = (modelMatrix * inWorld).xyz;
         vUp = inverseTransformDirection(normalize(transformedNormal), viewMatrix).y;
+        vGrows = ${fx ? "grows" : "0.0"};
         vFx = ${fx ? "fx" : `vec3(${ink.toFixed(1)}, 0.0, 0.0)`};`
       );
     shader.fragmentShader = shader.fragmentShader
@@ -53,15 +82,18 @@ export function townMaterial(material, { sign = false, fx = true, ink = 0, peopl
         "#include <common>",
         `#include <common>
         ${REVEAL}
+        ${SEASONS}
         uniform float uNight;
         uniform float uSnow;
         varying vec3 vFx;
+        varying float vGrows;
         varying vec3 vWorld;
         varying float vUp;`
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
+        diffuseColor.rgb = inSeason(diffuseColor.rgb, vGrows);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.87, 0.91, 0.97), smoothstep(0.3, 0.6, vUp) * uSnow * vFx.z);`
       )
       .replace(

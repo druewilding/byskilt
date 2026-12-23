@@ -41,14 +41,20 @@
           <button class="klods-button" type="submit">Go</button>
           <button id="surprise" class="klods-button" type="button">Surprise me</button>
         </form>
-        <div class="klods-segmented" role="radiogroup" aria-label="Time of day">
-          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="time" value="day" />Day</label>
-          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="time" value="evening" />Evening</label>
-          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="time" value="night" />Night</label>
+        <div class="klods-select-wrapper">
+          <select id="time" class="klods-select" aria-label="Time of day" autocomplete="off">
+            <option value="day">Day</option>
+            <option value="evening">Evening</option>
+            <option value="night">Night</option>
+          </select>
         </div>
-        <div class="klods-segmented" role="radiogroup" aria-label="Season">
-          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="season" value="summer" />Summer</label>
-          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="season" value="winter" />Winter</label>
+        <div class="klods-select-wrapper">
+          <select id="season" class="klods-select" aria-label="Season" autocomplete="off">
+            <option value="spring">Spring</option>
+            <option value="summer">Summer</option>
+            <option value="autumn">Autumn</option>
+            <option value="winter">Winter</option>
+          </select>
         </div>
         <button id="rotate" class="klods-button" type="button" hidden>Pause</button>
         <button id="ride" class="klods-button" type="button" hidden>Ride a bike</button>

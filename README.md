@@ -25,7 +25,7 @@ The bikes and the bus all get back to where they started after 72 seconds, and s
 - Scroll, pinch, drag up or press **Enter town** to go in. Zoom all the way out to go back.
 - Press the caption at the top to fly to what the town is known for.
 - Move the mouse to lean and peek round the buildings on the sign.
-- Drag to look around, ride a bike, and change the time of day and the season. From December to February it starts in winter.
+- Drag to look around, ride a bike, and change the time of day and the season. It starts as it is in Denmark right now.
 - Find the back of the sign.
 
 Space pauses the rotation, and Escape goes back.
@@ -33,7 +33,7 @@ Space pauses the rotation, and Escape goes back.
 ## Links
 
 - Another town: https://www.druewilding.com/byskilt/?name=København
-- Time and season: add `&time=night` (or `day`, `evening`) and `&season=winter` (or `summer`)
+- Time and season: add `&time=night` (or `day`, `evening`) and `&season=winter` (or `spring`, `summer`, `autumn`)
 - Debug mode, with no limits on the camera: https://www.druewilding.com/byskilt/?debug=true
 
 ## Running it

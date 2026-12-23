@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { Kit } from "./kit.js";
 import { BUS_ROUTE, HARD, SHORE, timetable } from "./layout.js";
-import { lambert } from "./materials.js";
+import { lambert, shared } from "./materials.js";
 
 // Everything that moves. None of it is there until the colour comes, so the sign stays still like a real one.
 
@@ -280,35 +280,48 @@ export function makeLife(town) {
 }
 
 // Snowflakes in a box that follows the camera round
-export function makeSnowfall() {
-  const COUNT = 5200;
+// Snow, or autumn leaves, falling all round the camera
+export function makeFalling({ leaves = false } = {}) {
+  const COUNT = leaves ? 420 : 5200;
   const position = new Float32Array(COUNT * 3).map(() => Math.random());
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uAmount: { value: 0 }, uScale: { value: 1 }, uBox: { value: 90 } },
+    uniforms: { uNight: shared.uNight, uTime: { value: 0 }, uAmount: { value: 0 }, uScale: { value: 1 }, uBox: { value: 90 } },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
       uniform float uTime, uScale, uBox;
       varying float vFade;
+      varying vec2 vLeaf;
       void main() {
-        vec3 drift = vec3(sin(uTime * 0.6 + position.y * 40.0) * 1.2 + uTime * 0.8, -uTime * (2.2 + position.x * 1.6), cos(uTime * 0.5 + position.x * 40.0));
+        vLeaf = vec2(position.y, uTime * (0.8 + position.z) + position.x * 40.0);
+        vec3 drift = vec3(sin(uTime * 0.6 + position.y * 40.0) * 1.2 + uTime * 0.8, -uTime * ${leaves ? "(0.9 + position.x * 0.7)" : "(2.2 + position.x * 1.6)"}, cos(uTime * 0.5 + position.x * 40.0));
         vec3 p = mod(position * uBox + drift - cameraPosition, uBox) - uBox * 0.5 + cameraPosition;
         vec4 view = viewMatrix * vec4(p, 1.0);
         vFade = smoothstep(uBox * 0.5, uBox * 0.25, length(p - cameraPosition)) * smoothstep(0.5, 2.5, -view.z);
         gl_Position = projectionMatrix * view;
-        gl_PointSize = clamp(uScale * 0.13 / -view.z, 1.0, 14.0);
+        gl_PointSize = clamp(uScale * ${leaves ? "0.3" : "0.13"} / -view.z, 1.0, ${leaves ? "22.0" : "14.0"});
       }`,
     fragmentShader: /* glsl */ `
       uniform float uAmount;
       varying float vFade;
+      varying vec2 vLeaf;
+      uniform float uNight;
       void main() {
-        float d = length(gl_PointCoord - 0.5);
-        gl_FragColor = vec4(vec3(1.0), smoothstep(0.5, 0.2, d) * vFade * uAmount);
+        vec2 p = gl_PointCoord - 0.5;
+        ${
+          leaves
+            ? `float turn = vLeaf.y;
+        p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;
+        p.y *= 1.6 + sin(turn * 1.7) * 0.5;
+        vec3 colour = vLeaf.x < 0.4 ? vec3(0.87, 0.6, 0.16) : vLeaf.x < 0.75 ? vec3(0.78, 0.4, 0.13) : vec3(0.6, 0.2, 0.12);
+        gl_FragColor = vec4(colour * (1.0 - uNight * 0.65), smoothstep(0.5, 0.42, length(p)) * vFade * uAmount);`
+            : "gl_FragColor = vec4(vec3(1.0), smoothstep(0.5, 0.2, length(p)) * vFade * uAmount);"
+        }
       }`,
   });
-  const snow = new THREE.Points(geometry, material);
-  snow.frustumCulled = false;
-  return snow;
+  const falling = new THREE.Points(geometry, material);
+  falling.frustumCulled = false;
+  return falling;
 }
