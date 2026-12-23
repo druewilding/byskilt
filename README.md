@@ -16,7 +16,7 @@ It keeps perfectly still, like a sign should. But scroll in and you go through i
 
 The white panel is a hole, and the black shapes are a real 3D town seen from exactly the right spot, at ground level. The buildings in the pictogram are at the front. Every other house, tree, boat and lamp post is only put down where those buildings hide it from that spot. The ground, the fields and the sea are there too, white on white, and so are a few things too big to hide, like bridges.
 
-Around 45 towns have their own landscape and something they are known for, like Kronborg in Helsingør or the rainbow on ARoS in Aarhus. They are all in [src/places.js](src/places.js), so that is the place to add another. Any other name gets a landscape of its own, with a hint from its ending: a name ending in -havn is by the sea, and one ending in -skov has fields and woods round it. The same name always builds the same town.
+More than 100 towns have their own landscape and something they are known for, like Kronborg in Helsingør or the rainbow on ARoS in Aarhus. They are all in [src/places.js](src/places.js), so that is the place to add another, and the landmarks are built in [src/landmarks.js](src/landmarks.js). Any other name gets a landscape of its own, with a hint from its ending: a name ending in -havn is by the sea, and one ending in -skov has fields and woods round it. The same name always builds the same town.
 
 The bikes and the bus all get back to where they started after 72 seconds, and set off at times that keep them apart for the whole lap, so they never crash.
 

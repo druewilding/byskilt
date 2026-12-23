@@ -1,7 +1,8 @@
 import { Kit, Skyline } from "./kit.js";
 import { buildLand, tree } from "./land.js";
 import { CANAL, EDGE, GAPS, HARD, PAPER, roadRoom, UNIT } from "./layout.js";
-import { buildLandmark, placeFor } from "./places.js";
+import { buildLandmark } from "./landmarks.js";
+import { placeFor } from "./places.js";
 
 // The pictogram on the real sign, measured from a photo: left and right edges, eaves and peak. 0 is the middle of it.
 const PICTOGRAM = {
