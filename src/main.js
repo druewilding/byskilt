@@ -89,7 +89,7 @@ function build() {
 
   // Once you're in town, the sign is a real one by the road, standing on the ground
   const sign = makeSign(name, font, { skyline: plan.skyline, ground: -SIGN.eye });
-  sign.position.set(6.2, SIGN.eye, -SIGN.away);
+  sign.position.set(-7, SIGN.eye, -SIGN.away); // the same side of the road as when you went through it
   town.add(sign);
   inside.add(town);
   current = { plan, town, portal, sign, houses, jul, life };

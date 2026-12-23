@@ -89,12 +89,13 @@ export function makeSign(name, font, { portal = false, skyline, ground }) {
   const grey = 0xb4babd;
   const [bottom, top] = [SIGN.bottom - 0.13, SIGN.top + 0.13];
   kit.cylinder(0.065, bottom - ground, 0, ground, -0.02, 0xa9b0b4, { snow: 0 }, { sides: 16 });
+  // The brackets grip the panel from both sides. If they were level with it, the two would flicker.
   for (const x of [-0.62, 0.62]) {
-    kit.box(0.05, 0.16, 0.04, x, bottom + 0.02, -0.02, grey, { snow: 0 });
-    kit.box(0.05, 0.16, 0.04, x, top - 0.18, -0.02, grey, { snow: 0 });
+    kit.box(0.05, 0.16, 0.06, x, bottom + 0.02, 0, grey, { snow: 0 });
+    kit.box(0.05, 0.16, 0.06, x, top - 0.18, 0, grey, { snow: 0 });
   }
   for (const y of [0.05, 1.05]) {
-    for (const s of [1, -1]) kit.box(0.16, 0.05, 0.04, s * (SIGN.width / 2 + 0.05), y, -0.02, grey, { snow: 0 });
+    for (const s of [1, -1]) kit.box(0.16, 0.05, 0.06, s * (SIGN.width / 2 + 0.05), y, 0, grey, { snow: 0 });
   }
   group.add(new THREE.Mesh(kit.geometry(), lambert({}, { sign: true })));
   group.traverse((o) => (o.castShadow = o.isMesh && !portal));
