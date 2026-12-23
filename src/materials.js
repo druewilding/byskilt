@@ -1,0 +1,152 @@
+import * as THREE from "three";
+
+// Shared by every material, so one change reaches the whole scene
+export const shared = {
+  uWave: { value: 0 }, // how far the colour has spread from the sign, in metres
+  uPaper: { value: new THREE.Color(1, 1, 1) }, // the sign's white, darker at night
+  uNight: { value: 0 },
+  uSnow: { value: 0 },
+  uTime: { value: 0 },
+  uTop: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() },
+  uSun: { value: new THREE.Vector3(0, 1, 0) },
+};
+
+export const WAVE_END = 270;
+
+const REVEAL = /* glsl */ `
+  uniform float uWave;
+  uniform vec3 uPaper;
+  float reveal(vec2 ground) {
+    float away = min(length(ground), 240.0);
+    return smoothstep(0.0, 22.0, uWave - away);
+  }`;
+
+// Adds the town's tricks to one of three.js's own materials: ink that turns to colour as the wave passes, snow on top
+// and lights at night. With `sign`, it is part of the world outside, which is always in colour.
+export function townMaterial(material, { sign = false, fx = true, ink = 0 } = {}) {
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shared);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        ${fx ? "attribute vec3 fx;" : ""}
+        varying vec3 vFx;
+        varying vec3 vWorld;
+        varying float vUp;`
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        vec4 inWorld = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          inWorld = instanceMatrix * inWorld;
+        #endif
+        vWorld = (modelMatrix * inWorld).xyz;
+        vUp = inverseTransformDirection(normalize(transformedNormal), viewMatrix).y;
+        vFx = ${fx ? "fx" : `vec3(${ink.toFixed(1)}, 0.0, 0.0)`};`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        ${REVEAL}
+        uniform float uNight;
+        uniform float uSnow;
+        varying vec3 vFx;
+        varying vec3 vWorld;
+        varying float vUp;`
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.87, 0.91, 0.97), smoothstep(0.3, 0.6, vUp) * uSnow * vFx.z);`
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(1.0, 0.62, 0.24) * vFx.y * uNight;`
+      );
+    if (!sign) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+        gl_FragColor.rgb = mix(mix(vec3(0.035), uPaper, vFx.x), gl_FragColor.rgb, reveal(vWorld.xz));`
+      );
+    }
+  };
+  material.customProgramCacheKey = () => `town-${sign}-${fx}-${ink}`;
+  return material;
+}
+
+export const lambert = (options, tricks) =>
+  townMaterial(new THREE.MeshLambertMaterial({ vertexColors: true, ...options }), tricks);
+
+export function waterMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: shared,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      void main() {
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${REVEAL}
+      uniform float uTime, uNight;
+      uniform vec3 uTop, uHorizon, uSun;
+      varying vec3 vWorld;
+      void main() {
+        vec3 toEye = cameraPosition - vWorld;
+        float away = length(toEye);
+        toEye /= away;
+        vec2 p = vWorld.xz;
+        vec2 slope = vec2(
+          cos(p.x * 0.9 + uTime * 1.1 + sin(p.y * 0.6)) + 0.6 * cos(p.x * 2.3 - p.y * 1.7 + uTime * 1.9),
+          cos(p.y * 1.1 - uTime * 0.9 + sin(p.x * 0.5)) + 0.6 * cos(p.y * 2.7 + p.x * 1.3 + uTime * 1.6));
+        vec3 normal = normalize(vec3(slope.x * 0.09, 1.0, slope.y * 0.09) * vec3(80.0 / (80.0 + away), 1.0, 80.0 / (80.0 + away)));
+        float facing = pow(1.0 - max(dot(normal, toEye), 0.0), 3.0);
+        vec3 deep = mix(vec3(0.02, 0.16, 0.24), vec3(0.008, 0.02, 0.05), uNight);
+        vec3 col = mix(deep, mix(uHorizon, uTop, 0.35), 0.18 + 0.7 * facing);
+        float glint = pow(max(dot(reflect(-toEye, normal), uSun), 0.0), 220.0);
+        col += vec3(1.0, 0.85, 0.6) * glint * (1.0 - uNight * 0.7);
+        col = mix(col, uHorizon, smoothstep(250.0, 900.0, away));
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+        gl_FragColor.rgb = mix(uPaper, gl_FragColor.rgb, reveal(vWorld.xz));
+      }`,
+  });
+}
+
+export function skyMaterial({ sign = false } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: shared,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: /* glsl */ `
+      varying vec3 vDirection;
+      void main() {
+        vDirection = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      ${REVEAL}
+      uniform float uNight;
+      uniform vec3 uTop, uHorizon, uSun;
+      varying vec3 vDirection;
+      float hash(vec3 p) { return fract(sin(dot(p, vec3(12.98, 78.23, 37.72))) * 43758.54); }
+      void main() {
+        vec3 d = normalize(vDirection);
+        vec3 col = mix(uHorizon, uTop, pow(clamp(d.y * 1.5, 0.0, 1.0), 0.6));
+        float sun = max(dot(d, uSun), 0.0);
+        col += vec3(1.0, 0.75, 0.45) * (pow(sun, 900.0) * 1.4 + pow(sun, 10.0) * 0.16) * (1.0 - uNight * 0.75);
+        vec3 cell = floor(d * 130.0);
+        float star = step(0.9965, hash(cell)) * (1.0 - smoothstep(0.1, 0.45, length(fract(d * 130.0) - 0.5)));
+        col += star * uNight * smoothstep(0.02, 0.3, d.y);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+        ${sign ? "" : "gl_FragColor.rgb = mix(uPaper, gl_FragColor.rgb, smoothstep(120.0, 270.0, uWave));"}
+      }`,
+  });
+}

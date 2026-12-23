@@ -1,247 +1,55 @@
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta property="og:title" content="3D Byskilt">
-    <meta property="og:description" content="A 3D rendering of the sign welcoming you to Danish towns">
-    <meta property="og:image" content="https://sermoa.github.io/byskilt/images/byskilt-card.jpg">
-    <meta property="og:url" content="https://sermoa.github.io/byskilt/">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:site" content="@sermoa">
-    <title>3D Byskilt</title>
-    <style>
-      body { margin: 0; }
-      div#controls {
-        z-index: 1;
-        position: absolute;
-        bottom: 0;
-        width: 100%;
-        text-align: center;
-      }
-    </style>
-  </head>
-  <body>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Byskilt</title>
+    <meta name="description" content="There's a whole town hiding behind the sign that welcomes you to Danish towns." />
+    <meta property="og:title" content="Byskilt" />
+    <meta property="og:description" content="There's a whole town hiding behind the sign that welcomes you to Danish towns." />
+    <meta property="og:image" content="https://www.druewilding.com/byskilt/images/byskilt-card.jpg" />
+    <meta property="og:url" content="https://www.druewilding.com/byskilt/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@sermoa" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/klods-css@2.4.1/dist/klods.min.css" />
+    <link rel="stylesheet" href="css/styles.css" />
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.skypack.dev/-/three@v0.143.0-Cpkbmg37IsbIniRRPFSZ/dist=es2019,mode=raw/build/three.module.js",
-          "three/OrbitControls": "https://cdn.skypack.dev/-/three@v0.143.0-Cpkbmg37IsbIniRRPFSZ/dist=es2019,mode=raw/examples/jsm/controls/OrbitControls.js",
-          "three/FontLoader": "https://cdn.skypack.dev/-/three@v0.143.0-Cpkbmg37IsbIniRRPFSZ/dist=es2019,mode=raw/examples/jsm/loaders/FontLoader.js",
-          "three/TextGeometry": "https://cdn.skypack.dev/-/three@v0.143.0-Cpkbmg37IsbIniRRPFSZ/dist=es2019,mode=raw/examples/jsm/geometries/TextGeometry.js"
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
         }
       }
     </script>
+    <script type="module" src="src/main.js"></script>
+  </head>
 
-    <script type="module">
-      import * as THREE from 'three';
-      import { OrbitControls } from 'three/OrbitControls';
-      import { FontLoader } from 'three/FontLoader';
-      import { TextGeometry } from 'three/TextGeometry';
+  <body>
+    <canvas id="view" aria-label="A Danish town sign. Scroll in to go through it, into the town behind."></canvas>
+    <p id="hint" class="hint">Look closely at the sign, then scroll in</p>
 
-      const params = new URLSearchParams(window.location.search);
-      const debug = params.get("debug");
-
-      // scene, camera and renderer
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xffffff);
-      const camera = new THREE.PerspectiveCamera(110, window.innerWidth / window.innerHeight, 0.1, 1000);
-      const renderer = new THREE.WebGLRenderer();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      document.body.appendChild(renderer.domElement);
-
-      // controls
-      const controls = new OrbitControls(camera, renderer.domElement);
-      camera.position.set(0, 0, 11);
-      controls.autoRotateSpeed = -10.0;
-      if(!debug) {
-        controls.minDistance = 7;
-        controls.maxDistance = 25;
-        controls.minPolarAngle = 0.9;
-        controls.maxPolarAngle = Math.PI / 2;
-        setTimeout(() => {
-          controls.autoRotate = true;
-          for (let index = 0; index <= 1.9; index+=0.01) {
-            setTimeout(() => {
-              camera.position.y = index;
-            }, index * 800);
-          }
-        }, 1000);
-      }
-      controls.update();
-      controls.saveState();
-
-      // light
-      const light = new THREE.PointLight(0xFFFFFF, 0.5, 30);
-      light.position.x = 0;
-      light.position.y = 3;
-      light.position.z = -15;
-      scene.add(light);
-
-      // material
-      function getRandomColour() {
-        const colours = [
-          0xFF0000,
-          0xFFAF00,
-          0xFFFF00,
-          0x008000,
-          0x0000FF,
-          0x4B0082,
-          0xEE82EE
-        ]
-        return colours[Math.floor(Math.random() * colours.length)];
-      }
-
-      function getMaterial() {
-        if(debug) {
-          return new THREE.MeshNormalMaterial();
-        } else {
-          return new THREE.MeshPhongMaterial({color: getRandomColour()});
-        }
-      }
-
-      // title
-      const loader = new FontLoader();
-
-      loader.load('./fonts/OpenSansBold.json', function (font) {
-        const text = new TextGeometry((params.get("name") || 'Aarhus'), {font: font, size: 2, height: 0.1});
-        text.computeBoundingBox();
-
-        const textMesh = new THREE.Mesh(text, new THREE.MeshPhongMaterial({color: 0x000000}));
-        textMesh.position.x = -(text.boundingBox.max.x / 2);
-        textMesh.position.y = 9;
-        textMesh.position.z = -3;
-        scene.add(textMesh);
-      });
-
-      // hall
-      let hallColour = getMaterial();
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.9, 3.2).translate(-0.3, 1.9/2, 0), hallColour));
-
-      // hall roof
-      const hallRoof = new THREE.Shape();
-      hallRoof.moveTo(0,0);
-      hallRoof.lineTo(0, 2);
-      hallRoof.lineTo(2, 2);
-      hallRoof.lineTo(2, 0);
-      hallRoof.lineTo(0, 0);
-      const hallRoofGeometry = new THREE.ExtrudeGeometry(hallRoof, {steps: 1, depth: 0, bevelEnabled: true, bevelThickness: 0.7, bevelSize: 0.6, bevelSegments: 1});
-      hallRoofGeometry.translate(-1.3, -1, 1.9);
-      const hallRoofMesh = new THREE.Mesh(hallRoofGeometry, hallColour) ;
-      hallRoofMesh.rotation.x = - 90 * (Math.PI / 180);
-      scene.add(hallRoofMesh);
-
-      // barn
-      let barnColour = getMaterial();
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 3).translate(3.5, 1/2, -1), barnColour));
-
-      // barn roof
-      const barnRoof = new THREE.Shape();
-      barnRoof.moveTo(0,0);
-      barnRoof.lineTo(0, 1);
-      barnRoof.lineTo(0.01, 1);
-      barnRoof.lineTo(0.01, 0);
-      barnRoof.lineTo(0, 0);
-      const barnRoofGeometry = new THREE.ExtrudeGeometry(barnRoof, {steps: 1, depth: 0, bevelEnabled: true, bevelThickness: 0.9, bevelSize: 0.99, bevelSegments: 1});
-      barnRoofGeometry.translate(3.5, 0.5, 1);
-      const barnRoofMesh = new THREE.Mesh(barnRoofGeometry, barnColour) ;
-      barnRoofMesh.rotation.x = - 90 * (Math.PI / 180);
-      scene.add(barnRoofMesh);
-
-      // tower
-      let towerColour = getMaterial();
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 3.3, 90).translate(7, 3.3/2, -1), towerColour));
-
-      // tower roof
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0, 1.3, 1.3, 90).translate(7, 3.3 + 1.2/2 + 0.05, -1), towerColour));
-
-      // church
-      let churchColour = getMaterial();
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2, 90).translate(-3.5, 2/2, 1), churchColour));
-
-      // church roof
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0, 0.8, 2.9, 90).translate(-3.5, 1.6 + 2.6/2 + 0.55, 1), churchColour));
-
-      // church hall
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.9, 1.6).translate(-4.7, 0.9/2, 1), churchColour));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.7, 3).translate(-3.8, 0.7/2, 1), churchColour));
-
-      // bank
-      let bankColour = getMaterial();
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.7, 90).translate(-7.7, 1.7/2, -1.8), bankColour));
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 90).translate(-7, 1.1/2, -3), bankColour));
-
-      // bank roof
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0, 1.1, 1.5, 90).translate(-7.7, 1.45 + 2/2, -1.8), bankColour));
-
-      // monument
-      let monumentColour = getMaterial();
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.2, 90).translate(-4.5, 0.2/2, -4), monumentColour));
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1, 90).translate(-4.5, 1/2, -4), monumentColour));
-
-      // extra buidlings in front
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1.5, 1).translate(-0.3, 1.5/2, 3), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 0.8, 1).translate(-0.1, 0.8/2, 5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(3, 1/2, 1.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.3, 90).translate(-3.5, 0.3/2, 3), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.6).translate(-2.2, 0.8/2, 4.5), getMaterial()));
-
-      // extra buildings behind
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.8, 2.5).translate(-1.5, 1.8/2, -4), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1).translate(1, 2/2, -5.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.6).translate(4, 0.8/2, -6.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.6).translate(4, 0.8/2, -5.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.6).translate(4, 0.8/2, -4.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.6, 0.5).translate(-5.3, 2.6/2, -6.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.6, 0.5).translate(-6, 2.6/2, -6.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 0.9).translate(-1, 1.1/2, -7.7), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.7, 0.6).translate(2.9, 0.7/2, -7.5), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.BoxGeometry(2, 1.4, 0.4).translate(-1.15, 1.4/2, -5.8), getMaterial()));
-      scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.3, 90).translate(5.5, 1.3/2, -5), getMaterial()));
-
-      function animate() {
-        requestAnimationFrame(animate);
-        controls.update();
-        renderer.render(scene, camera);
-      }
-      animate();
-
-      function onWindowResize() {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      }
-      window.addEventListener('resize', onWindowResize);
-
-      document.addEventListener('keyup', event => {
-        if (event.code === 'Space') {
-          controls.autoRotate = !controls.autoRotate;
-        }
-      });
-
-      document.getElementById("rotate").addEventListener('click', event => {
-        controls.autoRotate = !controls.autoRotate;
-      });
-
-      document.getElementById("reset").addEventListener('click', event => {
-        controls.autoRotate = false;
-        controls.reset();
-      });
-    </script>
-  
-    <div id="controls">
-      <p>
-        <button id="rotate">Rotate/Pause</button>
-        <button id="reset">Reset</button>
-      </p>
-
-      <p>
-        <form action="." method="get">
-          <input name="name" type="text" placeholder="Change town name">
-          <input type="submit" value="Go">
+    <section class="klods-card klods-card--elevated panel" aria-label="Controls">
+      <div class="klods-cluster klods-cluster--gap-3">
+        <form id="town">
+          <input id="name" class="klods-input" type="text" list="names" maxlength="40" aria-label="Town name" placeholder="Town name" autocomplete="off" />
+          <datalist id="names"></datalist>
+          <button class="klods-button" type="submit">Go</button>
+          <button id="surprise" class="klods-button" type="button">Surprise me</button>
         </form>
-      </p>
-
-    </div>
+        <div class="klods-segmented" role="radiogroup" aria-label="Time of day">
+          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="time" value="day" />Day</label>
+          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="time" value="evening" />Evening</label>
+          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="time" value="night" />Night</label>
+        </div>
+        <div class="klods-segmented" role="radiogroup" aria-label="Season">
+          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="season" value="summer" />Summer</label>
+          <label class="klods-segmented__option"><input class="klods-segmented__input" type="radio" name="season" value="winter" />Winter</label>
+        </div>
+        <button id="rotate" class="klods-button" type="button" hidden>Pause</button>
+        <button id="ride" class="klods-button" type="button" hidden>Ride a bike</button>
+        <button id="travel" class="klods-button klods-button--primary" type="button">Enter town</button>
+      </div>
+    </section>
   </body>
 </html>
