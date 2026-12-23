@@ -96,8 +96,9 @@ function build() {
 
   document.title = `${name} · Byskilt`;
   $("name").value = name;
+  $("welcome").textContent = `Welcome to ${name}`;
   $("sight-title").textContent = plan.place.title;
-  $("sight-text").textContent = plan.place.text;
+  $("sight-text").textContent = `, ${plan.place.text}`;
 }
 
 function visit(newName) {

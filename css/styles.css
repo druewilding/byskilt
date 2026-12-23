@@ -94,8 +94,8 @@ body {
   background: var(--klods-color-bg);
 }
 
-.sight strong {
-  font-size: var(--klods-font-size-base);
+.welcome {
+  font-size: var(--klods-font-size-lg);
 }
 
 .hint.gone {

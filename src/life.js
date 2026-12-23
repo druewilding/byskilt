@@ -99,10 +99,12 @@ function offshore(mesh, updates, place) {
   for (const s of [1, -1]) {
     for (let x = -10; x < 11; x += 1.6) ferryKit.box(0.9, 0.7, 0.05, x, 3.7, s * 2.82, 0x34495a, { ink: 1, glow: 1.2, snow: 0 });
   }
+  // Where there is a point of sand in the way, the ferry goes round the end of it
+  const lane = SHORE - (place.spit ? 194 : 84);
   const ferry = mesh(ferryKit.geometry(), false);
   updates.push((time) => {
     const t = (time * 0.012 + 0.35) % 2;
-    ferry.position.set((t < 1 ? t : 2 - t) * 360 - 180, -0.6, SHORE - 84);
+    ferry.position.set((t < 1 ? t : 2 - t) * 360 - 180, -0.6, lane);
     ferry.rotation.y = t < 1 ? 0 : Math.PI;
   });
 }
