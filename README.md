@@ -10,17 +10,20 @@ It starts as an ordinary sign by the road, like this one:
 
 ![Byskilt Aarhus](images/byskilt-aarhus.jpeg)
 
-Look closely, though, and somebody might cycle across it. Scroll in and you go through the sign, into the town.
+It keeps perfectly still, like a sign should. But scroll in and you go through it, into the town.
 
 ## How it works
 
-The white panel is a hole, and the black shapes are a real 3D town seen from exactly the right spot, at ground level. The buildings in the pictogram are at the front. Every other house, tree, boat and lamp post is only put down where those buildings hide it from that spot. The ground, the fields and the sea are there too, white on white.
+The white panel is a hole, and the black shapes are a real 3D town seen from exactly the right spot, at ground level. The buildings in the pictogram are at the front. Every other house, tree, boat and lamp post is only put down where those buildings hide it from that spot. The ground, the fields and the sea are there too, white on white, and so are a few things too big to hide, like bridges.
 
-Each name always builds the same town.
+Around 45 towns have their own landscape and something they are known for, like Kronborg in Helsingør or the rainbow on ARoS in Aarhus. They are all in [src/places.js](src/places.js), so that is the place to add another. Any other name gets a landscape of its own, with a hint from its ending: a name ending in -havn is by the sea, and one ending in -skov has fields and woods round it. The same name always builds the same town.
+
+The bikes and the bus all get back to where they started after 72 seconds, and set off at times that keep them apart for the whole lap, so they never crash.
 
 ## Things to do
 
 - Scroll, pinch, drag up or press **Enter town** to go in. Zoom all the way out to go back.
+- Press the caption at the top to fly to what the town is known for.
 - Move the mouse to lean and peek round the buildings on the sign.
 - Drag to look around, ride a bike, and change the time of day and the season. From December to February it starts in winter.
 - Find the back of the sign.

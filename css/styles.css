@@ -71,6 +71,33 @@ body {
   transition: opacity 0.6s;
 }
 
+.sight {
+  position: fixed;
+  top: max(var(--klods-space-4), env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: var(--klods-space-1);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--klods-space-3));
+  padding: var(--klods-space-2) var(--klods-space-5);
+  color: var(--klods-color-fg);
+  background: color-mix(in srgb, var(--klods-color-bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+  font: inherit;
+  font-size: var(--klods-font-size-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.sight:hover {
+  background: var(--klods-color-bg);
+}
+
+.sight strong {
+  font-size: var(--klods-font-size-base);
+}
+
 .hint.gone {
   opacity: 0;
 }

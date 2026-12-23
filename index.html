@@ -27,7 +27,11 @@
 
   <body>
     <canvas id="view" aria-label="A Danish town sign. Scroll in to go through it, into the town behind."></canvas>
-    <p id="hint" class="hint">Look closely at the sign, then scroll in</p>
+    <p id="hint" class="hint">Scroll in to see what's behind the sign</p>
+    <button id="sight" class="klods-card klods-card--elevated sight" type="button" title="Take me there" hidden>
+      <strong id="sight-title"></strong>
+      <span id="sight-text"></span>
+    </button>
 
     <section class="klods-card klods-card--elevated panel" aria-label="Controls">
       <div class="klods-cluster klods-cluster--gap-3">

@@ -117,6 +117,32 @@ export class Kit {
     return this;
   }
 
+  // Pick up everything built so far and put it somewhere else
+  shift(x, y, z, yaw = 0) {
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const { position, normal } = this;
+    for (let i = 0; i < position.length; i += 3) {
+      const [px, pz] = [position[i], position[i + 2]];
+      position[i] = px * cos + pz * sin + x;
+      position[i + 1] += y;
+      position[i + 2] = pz * cos - px * sin + z;
+      const [nx, nz] = [normal[i], normal[i + 2]];
+      normal[i] = nx * cos + nz * sin;
+      normal[i + 2] = nz * cos - nx * sin;
+    }
+    return this;
+  }
+
+  // White on the sign instead of black, for whatever was built since `start`
+  toPaper(start = 0) {
+    for (let i = start; i < this.fx.length; i += 3) this.fx[i] = 1;
+    return this;
+  }
+
+  bounds() {
+    return new THREE.Box3().setFromArray(this.position);
+  }
+
   append(other) {
     for (const key of ["position", "normal", "color", "fx"]) {
       for (const value of other[key]) this[key].push(value);

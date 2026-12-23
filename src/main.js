@@ -2,8 +2,10 @@ import * as THREE from "three";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
+import { grassGeometry } from "./land.js";
 import { makeLife, makeSnowfall } from "./life.js";
 import { lambert, shared, skyMaterial, waterMaterial, WAVE_END } from "./materials.js";
+import { TOWNS } from "./places.js";
 import { makeRoadside, makeSign, SIGN, SIGN_MIDDLE } from "./sign.js";
 import { makeLights, updateTime } from "./times.js";
 import { buildTown } from "./town.js";
@@ -18,10 +20,7 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (id) => document.getElementById(id);
 const { clamp, lerp, smoothstep, damp } = THREE.MathUtils;
 
-const NAMES =
-  "Aarhus København Odense Aalborg Esbjerg Ribe Skagen Ebeltoft Ærøskøbing Svendborg Helsingør Dragør Tønder Thisted Rønne Gudhjem Hjørring Silkeborg Middelfart Hundested Tarm Lem Ry Faaborg Marstal Møgeltønder Kerteminde Løgstør Roskilde Kolding Vejle Horsens Viborg Nyborg Assens Skive Nibe Mariager Præstø Stege".split(
-    " "
-  );
+const NAMES = Object.keys(TOWNS).sort((a, b) => a.localeCompare(b, "da"));
 
 const canvas = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -47,27 +46,8 @@ outside.add(outsideSky, makeRoadside());
 const water = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2).translate(0, -0.75, -400), waterMaterial());
 const landMaterial = lambert();
 const snowfall = makeSnowfall();
-inside.add(insideSky, water, snowfall, makeGrass());
-
-// The green under everything, down to the shore, with the canal cut through it
-function makeGrass() {
-  const shape = new THREE.Shape();
-  shape.moveTo(-600, -900);
-  shape.lineTo(600, -900);
-  // y here is distance from you, before it is laid flat
-  for (const [x, y] of [[600, 60], [330, 110], [210, 128], [120, 139], [70, 145], [-66, 145], [-120, 150], [-190, 131], [-300, 122], [-600, 80]]) {
-    shape.lineTo(x, y);
-  }
-  const canal = new THREE.Path();
-  for (const [x, y] of [[-64, 109], [64, 109], [64, 117], [-64, 117]]) canal.lineTo(x, y);
-  shape.holes.push(canal);
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: 1.4, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, -1.4, 0);
-  const fx = new Float32Array(geometry.attributes.position.count * 3).map((_, i) => (i % 3 === 1 ? 0 : 1)); // paper, and snowy
-  geometry.setAttribute("fx", new THREE.BufferAttribute(fx, 3));
-  const mesh = new THREE.Mesh(geometry, lambert({ vertexColors: false, color: 0x7da354 }));
-  mesh.receiveShadow = true;
-  return mesh;
-}
+const grassMaterial = lambert({ vertexColors: false, color: 0x7da354 });
+inside.add(insideSky, water, snowfall);
 
 // ── Building a town ─────────────────────────────────────────────────────────
 
@@ -97,6 +77,9 @@ function build() {
   const houses = add(plan.town, true);
   add(plan.land, true);
   const jul = add(plan.jul, true);
+  const grass = new THREE.Mesh(grassGeometry(plan.place), grassMaterial);
+  grass.receiveShadow = true;
+  town.add(grass);
   const life = makeLife(plan);
   town.add(life.group);
 
@@ -113,6 +96,8 @@ function build() {
 
   document.title = `${name} · Byskilt`;
   $("name").value = name;
+  $("sight-title").textContent = plan.place.title;
+  $("sight-text").textContent = plan.place.text;
 }
 
 function visit(newName) {
@@ -123,7 +108,8 @@ function visit(newName) {
   url.searchParams.set("name", name);
   history.replaceState(null, "", url);
   build();
-  riding = false;
+  if (riding) stopRiding();
+  flight = null;
   if (progress > 0.5) wash = 0; // already in town: let the colour sweep in again
   refresh();
 }
@@ -137,6 +123,7 @@ let pace = 1;
 let inTown = false;
 let riding = false;
 let wash = Infinity;
+let flight = null; // on the way to see the landmark
 let blend = 0; // how much of the pose we left the town with is still showing
 const left = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion() };
 
@@ -189,6 +176,7 @@ function leaveFrom() {
   if (!inTown) return;
   inTown = false;
   riding = false;
+  flight = null;
   controls.enabled = false;
   left.position.copy(camera.position);
   left.quaternion.copy(camera.quaternion);
@@ -231,15 +219,48 @@ function travel(dt) {
 }
 
 function rideAlong(dt) {
-  const bike = current.life.bikes[0];
-  const heading = bike.rotation.y;
-  const [s, c] = [Math.sin(heading), Math.cos(heading)];
-  look.set(bike.position.x + s * 6, 1.5, bike.position.z + c * 6);
-  const behind = new THREE.Vector3(bike.position.x - s * 4.2, 2.5, bike.position.z - c * 4.2);
-  const ease = 1 - Math.exp(-dt * 3.2);
-  camera.position.lerp(behind, ease);
-  lookMatrix.lookAt(camera.position, look, UP);
-  camera.quaternion.slerp(turn.setFromRotationMatrix(lookMatrix), ease);
+  // Follow the same line as the bike, so you never cut a corner through a house
+  const { ride } = current.life;
+  const ease = 1 - Math.exp(-dt * 5);
+  camera.position.lerp(ride(time, -4.2, look).setY(2.5), ease);
+  lookMatrix.lookAt(camera.position, ride(time, 5, look).setY(1.5), UP);
+  camera.quaternion.slerp(turn.setFromRotationMatrix(lookMatrix), 1 - Math.exp(-dt * 3.2));
+}
+
+function flyToSight() {
+  if (riding) stopRiding();
+  const { x, z, w, h, d, y, inTownCentre } = current.plan.place.sight;
+  const size = Math.max(Math.min(w, 60), h - y, d * 0.6);
+  const { place } = current.plan;
+  // A little high, to leave room for the caption
+  const target = new THREE.Vector3(x, y + (h - y) * 0.58, z);
+  const from = new THREE.Vector3(inTownCentre ? 0.25 : -0.5, 0.42, place.behind ? -1 : 1);
+  if (place.setting === "fjord" && place.at === "wide") from.set(-1, 0.32, 0.12); // bridges, from the side
+  if (place.at === "river") from.set(-0.75, 0.7, 0.45); // down over the roofs
+  from.normalize();
+  const position = target.clone().addScaledVector(from, size * (camera.aspect < 0.8 ? 2.8 : 1.75) + 5);
+  if (!inTownCentre && position.z > -143) {
+    // Keep the last row of houses out of the way: stand in front of them, or look over them
+    if (size < 30 && h < 16) position.set(position.x - 6, Math.max(position.y, 11), -143);
+    else position.y = Math.max(position.y, 26);
+  }
+  flight = { t: 0, position, target, fromPosition: camera.position.clone(), fromTarget: controls.target.clone() };
+  controls.autoRotate = false;
+  controls.enabled = false;
+  refresh();
+}
+
+function fly(dt) {
+  flight.t = Math.min(1, flight.t + dt / 2.8);
+  const t = smoothstep(flight.t, 0, 1);
+  camera.position.lerpVectors(flight.fromPosition, flight.position, t);
+  camera.position.y += Math.sin(t * Math.PI) * 9;
+  controls.target.lerpVectors(flight.fromTarget, flight.target, t);
+  camera.lookAt(controls.target);
+  if (flight.t === 1) {
+    flight = null;
+    controls.enabled = true;
+  }
 }
 
 function stopRiding() {
@@ -297,7 +318,9 @@ function frame(dt) {
   const colour = shared.uWave.value / WAVE_END;
 
   current.life.update(time, { smokiness: smoothstep(colour, 0.7, 1), lamplight: light.night * smoothstep(colour, 0.6, 1) });
-  if (inTown && riding) rideAlong(dt);
+  current.life.group.visible = colour > 0;
+  if (inTown && flight) fly(dt);
+  else if (inTown && riding) rideAlong(dt);
   else if (inTown) controls.update(dt);
 
   current.jul.visible = winter;
@@ -341,7 +364,7 @@ function refresh() {
   const heading = goal === 1;
   document.body.classList.toggle("in-town", inTown);
   $("travel").textContent = heading ? "Back to the sign" : "Enter town";
-  $("rotate").hidden = $("ride").hidden = !inTown;
+  $("rotate").hidden = $("ride").hidden = $("sight").hidden = !inTown;
   $("rotate").textContent = controls.autoRotate ? "Pause" : "Rotate";
   $("rotate").disabled = riding;
   $("ride").textContent = riding ? "Get off the bike" : "Ride a bike";
@@ -356,10 +379,12 @@ function toggleRotate() {
 
 $("travel").addEventListener("click", () => (goal === 1 ? leave() : enter()));
 $("rotate").addEventListener("click", toggleRotate);
+$("sight").addEventListener("click", flyToSight);
 $("ride").addEventListener("click", () => {
   if (riding) {
     stopRiding();
   } else {
+    flight = null;
     riding = true;
     controls.enabled = false;
     controls.autoRotate = false;
@@ -456,7 +481,7 @@ addEventListener("resize", resize);
 
 // ── Start ───────────────────────────────────────────────────────────────────
 
-if (matchMedia("(pointer: coarse)").matches) $("hint").textContent = "Look closely at the sign, then pinch in";
+if (matchMedia("(pointer: coarse)").matches) $("hint").textContent = "Pinch in to see what's behind the sign";
 $("names").append(...NAMES.map((value) => Object.assign(document.createElement("option"), { value })));
 new FontLoader().load(
   "fonts/OpenSansBold.json",

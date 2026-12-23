@@ -24,7 +24,8 @@ const REVEAL = /* glsl */ `
 
 // Adds the town's tricks to one of three.js's own materials: ink that turns to colour as the wave passes, snow on top
 // and lights at night. With `sign`, it is part of the world outside, which is always in colour.
-export function townMaterial(material, { sign = false, fx = true, ink = 0 } = {}) {
+// `people` are not there at all until the colour comes, so nothing moves on the sign.
+export function townMaterial(material, { sign = false, fx = true, ink = 0, people = false } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
@@ -72,11 +73,15 @@ export function townMaterial(material, { sign = false, fx = true, ink = 0 } = {}
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
-        gl_FragColor.rgb = mix(mix(vec3(0.035), uPaper, vFx.x), gl_FragColor.rgb, reveal(vWorld.xz));`
+        float shown = reveal(vWorld.xz);
+        // Boats and rocks dip below the baseline of the sign, where nothing should show
+        float ink = vWorld.y < 0.0 ? 1.0 : vFx.x;
+        ${people ? "if (shown < 0.3) discard;" : ""}
+        gl_FragColor.rgb = mix(mix(vec3(0.035), uPaper, ink), gl_FragColor.rgb, shown);`
       );
     }
   };
-  material.customProgramCacheKey = () => `town-${sign}-${fx}-${ink}`;
+  material.customProgramCacheKey = () => `town-${sign}-${fx}-${ink}-${people}`;
   return material;
 }
 

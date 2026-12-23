@@ -1,12 +1,10 @@
 import * as THREE from "three";
 import { Kit } from "./kit.js";
-import { CANAL, EDGE, GAPS, PAPER, SHORE } from "./town.js";
+import { BUS_ROUTE, HARD, SHORE, timetable } from "./layout.js";
 import { lambert } from "./materials.js";
 
-// Everything that moves. Unlike the houses, people don't care whether the sign hides them: when somebody cycles
-// across a gap, you see a tiny black cyclist cross the sign.
+// Everything that moves. None of it is there until the colour comes, so the sign stays still like a real one.
 
-const HARD = { snow: 0 };
 const COATS = [0xc8202f, 0x24558b, 0xe0a83a, 0x2f6b57, 0x7a4b8c, 0xe57b4f, 0x2b2f38, 0xe8e2d4];
 const SKIN = [0xf0c8a4, 0xd9a27a, 0x9a6847, 0x6b452f];
 const HAIR = [0x3a2a1e, 0xd8b365, 0x7a4a2a, 0x222222];
@@ -71,105 +69,84 @@ function bus() {
   return kit.geometry();
 }
 
-// A closed route through some corners, rounded off
-class Route {
-  constructor(corners, radius = 1.8) {
-    const points = [];
-    corners.forEach((corner, i) => {
-      const p = new THREE.Vector3(corner[0], 0, corner[1]);
-      const before = corners.at(i - 1);
-      const after = corners[(i + 1) % corners.length];
-      const from = new THREE.Vector3(before[0], 0, before[1]).sub(p);
-      const to = new THREE.Vector3(after[0], 0, after[1]).sub(p);
-      const start = p.clone().addScaledVector(from.clone().normalize(), Math.min(radius, from.length() / 2.1));
-      const end = p.clone().addScaledVector(to.clone().normalize(), Math.min(radius, to.length() / 2.1));
-      for (let k = 0; k <= 6; k++) points.push(new THREE.QuadraticBezierCurve3(start, p, end).getPoint(k / 6));
-    });
-    this.points = points;
-    this.lengths = [0];
-    points.forEach((p, i) => this.lengths.push(this.lengths[i] + p.distanceTo(points[(i + 1) % points.length])));
-    this.length = this.lengths.at(-1);
+// Wind turbines out at sea, and a ferry
+function offshore(mesh, updates, place) {
+  const tower = new Kit()
+    .cylinder(0.75, 27, 0, 0, 0, 0xf2f4f5, { ink: 1, snow: 0 }, { top: 0.55 })
+    .box(1, 1.1, 2.6, 0, 26.6, 0, 0xf2f4f5, { ink: 1, snow: 0 })
+    .cylinder(1, 1.5, 0, -0.5, 0, 0xe0a83a, { ink: 1, snow: 0 })
+    .geometry();
+  const rotorKit = new Kit();
+  for (let i = 0; i < 3; i++) {
+    const angle = (i * Math.PI * 2) / 3;
+    const [c, s] = [Math.cos(angle), Math.sin(angle)];
+    const tip = [c * 15, s * 15, 0];
+    const [p, q] = [[-s * 0.55 + c, c * 0.55 + s, 0], [s * 0.55 + c, -c * 0.55 + s, 0]];
+    rotorKit.triangles([...p, ...q, ...tip, ...q, ...p, ...tip], 0xf2f4f5, { ink: 1, snow: 0 });
   }
-
-  at(distance, target) {
-    const d = THREE.MathUtils.euclideanModulo(distance, this.length);
-    let [low, high] = [0, this.points.length];
-    while (high - low > 1) {
-      const middle = (low + high) >> 1;
-      if (this.lengths[middle] <= d) low = middle;
-      else high = middle;
-    }
-    const t = (d - this.lengths[low]) / (this.lengths[low + 1] - this.lengths[low] || 1);
-    return target.lerpVectors(this.points[low], this.points[(low + 1) % this.points.length], t);
+  const rotor = rotorKit.blob(0.8, 0.8, 0.8, 0, 0, 0, 0xf2f4f5, { ink: 1, snow: 0 }).geometry();
+  for (let i = 0; i < 11 && place.at !== "wide" && !place.wide; i++) {
+    const [x, z] = [-150 + i * 34, -262 - (i % 2) * 52];
+    const mast = mesh(tower, false);
+    mast.position.set(x, -1, z);
+    const blades = mesh(rotor, false);
+    blades.position.set(x, 26.1, z + 1.7);
+    updates.push((time) => (blades.rotation.z = -time * 0.9 - i));
   }
+  const paper = { ink: 1, snow: 0.4 };
+  const ferryKit = new Kit().box(26, 3, 6, 0, -0.6, 0, 0x24406b, paper).box(23, 3, 5.6, -0.5, 2.4, 0, 0xf7f4ec, paper);
+  ferryKit.box(14, 2, 4.8, 1, 5.4, 0, 0xf7f4ec, paper).box(2.4, 3, 2.4, -5, 7.4, 0, 0xc8202f, paper);
+  for (const s of [1, -1]) {
+    for (let x = -10; x < 11; x += 1.6) ferryKit.box(0.9, 0.7, 0.05, x, 3.7, s * 2.82, 0x34495a, { ink: 1, glow: 1.2, snow: 0 });
+  }
+  const ferry = mesh(ferryKit.geometry(), false);
+  updates.push((time) => {
+    const t = (time * 0.012 + 0.35) % 2;
+    ferry.position.set((t < 1 ? t : 2 - t) * 360 - 180, -0.6, SHORE - 84);
+    ferry.rotation.y = t < 1 ? 0 : Math.PI;
+  });
 }
-
-const crossing = (u, z, side) => [u * -z + side, z];
 
 export function makeLife(town) {
   const { random } = town;
   const group = new THREE.Group();
-  const material = lambert();
+  const material = lambert({}, { people: true });
+  const paperMaterial = lambert();
   const updates = [];
   const mesh = (geometry, shadow = true) => {
-    const m = new THREE.Mesh(geometry, material);
+    const m = new THREE.Mesh(geometry, shadow ? material : paperMaterial);
     m.castShadow = shadow;
     group.add(m);
     return m;
   };
 
-  const [left, right] = GAPS;
-  const [front, middle, quay, far, back] = [-47, -96.5, CANAL.near + 2, CANAL.far - 2, -129.7];
-  // Down one side of the road and back up the other
-  const routes = [
-    [crossing(left, front, 0.5), crossing(left, middle, 0.5), crossing(right, middle, -0.5), crossing(right, front, -0.5)],
-    [crossing(-EDGE, front, 0), crossing(-EDGE, back, 0), crossing(EDGE, back, 0), crossing(EDGE, front, 0)],
-    [crossing(left, -85.7, -0.6), crossing(left, far, -0.6), crossing(EDGE, far, -0.7), crossing(EDGE, -85.7, -0.7)],
-    [[-2.9, -34], [-2.9, front + 0.6], crossing(-EDGE, front + 0.6, 0.8), crossing(-EDGE, middle, 0.8), crossing(EDGE, middle, -0.8), crossing(EDGE, front + 0.6, -0.8), [3.4, front + 0.6], [3.4, -34]],
-    [crossing(right, quay, 0.6), crossing(right, back, 0.6), crossing(left, back, 0.6), crossing(left, quay, 0.6)],
-  ].map((corners) => new Route(corners));
-
+  // The bus and the bikes, on their timetable
   const here = new THREE.Vector3();
   const ahead = new THREE.Vector3();
-  const travel = (object, route, speed, start, { direction = 1, y = 0.1, look = 0.9 } = {}) => {
-    const place = (time) => {
-      const d = start + time * speed * direction;
-      route.at(d, here);
-      route.at(d + look * direction, ahead);
-      object.position.set(here.x, y, here.z);
-      object.rotation.y = Math.atan2(ahead.x - here.x, ahead.z - here.z);
-    };
-    updates.push(place);
-    return place;
-  };
-
-  const bikes = [];
-  for (let i = 0; i < 20; i++) {
-    const bike = mesh(cyclist(random));
-    const route = routes[i % routes.length];
-    travel(bike, route, random.between(3.2, 5), random() * route.length, { direction: i % 4 === 3 ? -1 : 1 });
-    bikes.push(bike);
+  const trips = timetable(random, 26);
+  for (const { route, speed, start, bus: isBus } of trips) {
+    const vehicle = mesh(isBus ? bus() : cyclist(random));
+    const look = isBus ? 3 : 0.6;
+    updates.push((time) => {
+      const d = start + time * speed;
+      route.at(d - look, here);
+      route.at(d + look, ahead);
+      vehicle.position.set((here.x + ahead.x) / 2, 0.1, (here.z + ahead.z) / 2);
+      vehicle.rotation.y = Math.atan2(ahead.x - here.x, ahead.z - here.z);
+    });
   }
-  const yellowBus = mesh(bus());
-  travel(yellowBus, routes[1], 6, 30, { look: 3 });
+  // Where the cyclist you can ride with is, or somewhere in front of or behind them
+  const rider = trips.find(({ route }) => route !== BUS_ROUTE);
+  const ride = (time, offset, target) => rider.route.at(rider.start + time * rider.speed + offset, target);
 
-  // People strolling up and down
-  for (let i = 0; i < 64; i++) {
+  // People strolling up and down, each on their own stretch of pavement
+  for (const { x, z, reach } of town.strolls) {
     const figure = mesh(walker(random));
-    const z = random.pick([-46, -49.5, -51, -52.5, -87, -84.4, -98, -95.2, CANAL.near + 1.4, CANAL.near + 2.8, CANAL.far - 1.4, -131, -128.6, -140]);
-    const reach = random.between(2, 7);
-    let middleX;
-    // Most people keep behind the buildings on the sign, so it reads as a sign. A few wander across the gaps.
-    for (let k = 0; k < 40; k++) {
-      middleX = random.between(-0.36, 0.36) * -z;
-      if (i < 8 || town.skyline.covers(middleX - reach - 0.4, middleX + reach + 0.4, 2, z)) break;
-    }
     const speed = random.between(0.7, 1.3) / reach;
     const phase = random() * 7;
     updates.push((time) => {
       const t = time * speed + phase;
-      const x = Math.asin(Math.sin(t)) * (2 / Math.PI) * reach;
-      figure.position.set(middleX + x, 0.1 + Math.abs(Math.sin(time * 6 + phase)) * 0.05, z);
+      figure.position.set(x + Math.asin(Math.sin(t)) * (2 / Math.PI) * reach, 0.1 + Math.abs(Math.sin(time * 6 + phase)) * 0.05, z);
       figure.rotation.y = (Math.cos(t) > 0 ? 1 : -1) * (Math.PI / 2);
     });
   }
@@ -190,11 +167,10 @@ export function makeLife(town) {
   cloth.setAttribute("color", new THREE.BufferAttribute(colours, 3));
   cloth.setAttribute("fx", new THREE.BufferAttribute(fx, 3));
   const rest = cloth.attributes.position.array.slice();
-  const clothMaterial = lambert({ side: THREE.DoubleSide });
+  const clothMaterial = lambert({ side: THREE.DoubleSide }, { people: true });
   for (const [x, y, z] of town.flags) {
     const flag = new THREE.Mesh(cloth, clothMaterial);
     flag.position.set(x, y, z);
-    // Blowing towards the back of town, so that from the sign you only see the pole
     flag.rotation.y = Math.atan2(-z, x);
     flag.castShadow = true;
     group.add(flag);
@@ -230,41 +206,7 @@ export function makeLife(town) {
     });
   }
 
-  // Wind turbines out at sea, and a ferry
-  const tower = new Kit()
-    .cylinder(0.75, 27, 0, 0, 0, 0xf2f4f5, { ink: 1, snow: 0 }, { top: 0.55 })
-    .box(1, 1.1, 2.6, 0, 26.6, 0, 0xf2f4f5, { ink: 1, snow: 0 })
-    .cylinder(1, 1.5, 0, -0.5, 0, 0xe0a83a, { ink: 1, snow: 0 })
-    .geometry();
-  const rotorKit = new Kit();
-  for (let i = 0; i < 3; i++) {
-    const angle = (i * Math.PI * 2) / 3;
-    const [c, s] = [Math.cos(angle), Math.sin(angle)];
-    const tip = [c * 15, s * 15, 0];
-    const [p, q] = [[-s * 0.55 + c, c * 0.55 + s, 0], [s * 0.55 + c, -c * 0.55 + s, 0]];
-    rotorKit.triangles([...p, ...q, ...tip, ...q, ...p, ...tip], 0xf2f4f5, { ink: 1, snow: 0 });
-  }
-  const rotor = rotorKit.blob(0.8, 0.8, 0.8, 0, 0, 0, 0xf2f4f5, { ink: 1, snow: 0 }).geometry();
-  for (let i = 0; i < 11; i++) {
-    const [x, z] = [-150 + i * 34, -262 - (i % 2) * 52];
-    const mast = mesh(tower, false);
-    mast.position.set(x, -1, z);
-    const blades = mesh(rotor, false);
-    blades.position.set(x, 26.1, z + 1.7);
-    updates.push((time) => (blades.rotation.z = -time * 0.9 - i));
-  }
-  const paper = { ink: 1, snow: 0.4 };
-  const ferryKit = new Kit().box(26, 3, 6, 0, -0.6, 0, 0x24406b, paper).box(23, 3, 5.6, -0.5, 2.4, 0, 0xf7f4ec, paper);
-  ferryKit.box(14, 2, 4.8, 1, 5.4, 0, 0xf7f4ec, paper).box(2.4, 3, 2.4, -5, 7.4, 0, 0xc8202f, paper);
-  for (const s of [1, -1]) {
-    for (let x = -10; x < 11; x += 1.6) ferryKit.box(0.9, 0.7, 0.05, x, 3.7, s * 2.82, 0x34495a, { ink: 1, glow: 1.2, snow: 0 });
-  }
-  const ferry = mesh(ferryKit.geometry(), false);
-  updates.push((time) => {
-    const t = (time * 0.012 + 0.35) % 2;
-    ferry.position.set((t < 1 ? t : 2 - t) * 360 - 180, -0.6, SHORE - 62);
-    ferry.rotation.y = t < 1 ? 0 : Math.PI;
-  });
+  if (town.place.setting === "coast") offshore(mesh, updates, town.place);
 
   // Clouds
   const cloudMaterial = lambert({ emissive: 0x8a919c, emissiveIntensity: 0.55 });
@@ -332,7 +274,7 @@ export function makeLife(town) {
     pools.visible = lamplight > 0.01;
   });
 
-  return { group, bikes, update: (time, state) => updates.forEach((update) => update(time, state)) };
+  return { group, ride, trips, update: (time, state) => updates.forEach((update) => update(time, state)) };
 }
 
 // Snowflakes in a box that follows the camera round
