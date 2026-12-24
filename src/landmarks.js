@@ -715,8 +715,15 @@ Object.assign(build, {
     for (let i = 0; i < 4; i++) k.box(0.45, 4.4, 0.1, -5.2 + i * 1.4, 2.6, 2.55, GLASS, LIT);
     return k;
   },
-  frederiksborg: () =>
-    castle({ w: 19, h: 7.5, wall: BRICK, roof: COPPER, towers: [[0, -1, 4.4, 13, 7], [-1, 1, 3, 9, 5], [1, 1, 3, 9, 5], [-1, -1, 3, 9, 5], [1, -1, 3, 9, 5]] }),
+  frederiksborg() {
+    const k = castle({ w: 19, h: 7.5, wall: BRICK, roof: COPPER, towers: [[0, -1, 4.4, 13, 7], [-1, 1, 3, 9, 5], [1, 1, 3, 9, 5], [-1, -1, 3, 9, 5], [1, -1, 3, 9, 5]] });
+    k.shift(0, 0.8, 0).box(20.4, 1.5, 20.4, 0, -0.7, 0, 0x8d877c);
+    // The bridge to the shore
+    k.box(3, 0.5, 10, 0, 0.35, 15, 0x9d9a94);
+    for (const x of [-1.4, 1.4]) k.box(0.25, 0.7, 10, x, 0.85, 15, 0x9c4530);
+    for (const z of [12, 14.6, 17.2]) k.box(3, 1.3, 0.8, 0, -0.9, z, 0x8d877c);
+    return k;
+  },
   oldHouse() {
     const k = new Kit().box(12, 5.4, 6, 0, 0, 0, 0xc9543a).roof(12, 3.8, 6, 0, 5.4, 0, TILE, 0xc9543a, { across: true });
     for (const z of [3, -3]) {

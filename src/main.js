@@ -16,6 +16,7 @@ import { buildTown } from "./town.js";
 
 const params = new URLSearchParams(location.search);
 const debug = params.has("debug");
+const unlimited = debug && params.get("debug") !== "still"; // let the camera go anywhere
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (id) => document.getElementById(id);
 const { clamp, lerp, smoothstep, damp } = THREE.MathUtils;
@@ -45,6 +46,7 @@ outside.add(outsideSky, makeRoadside());
 
 const water = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2).translate(0, -0.75, -400), waterMaterial());
 const landMaterial = lambert();
+const julMaterial = lambert({}, { people: true }); // no decorations on the sign
 const falling = { snow: makeFalling(), autumn: makeFalling({ leaves: true }) };
 const grassMaterial = lambert({ vertexColors: false, color: 0x7da354 });
 inside.add(insideSky, water, falling.snow, falling.autumn);
@@ -67,8 +69,8 @@ function build() {
   if (current) [current.portal, current.town].forEach(dispose);
   const plan = buildTown(name);
   const town = new THREE.Group();
-  const add = (kit, cast) => {
-    const mesh = new THREE.Mesh(kit.geometry(), landMaterial);
+  const add = (kit, cast, material = landMaterial) => {
+    const mesh = new THREE.Mesh(kit.geometry(), material);
     mesh.castShadow = cast;
     mesh.receiveShadow = true;
     town.add(mesh);
@@ -76,7 +78,7 @@ function build() {
   };
   const houses = add(plan.town, true);
   add(plan.land, true);
-  const jul = add(plan.jul, true);
+  const jul = add(plan.jul, true, julMaterial);
   const grass = new THREE.Mesh(grassGeometry(plan.place), grassMaterial);
   grass.receiveShadow = true;
   town.add(grass);
@@ -110,6 +112,7 @@ function visit(newName) {
   history.replaceState(null, "", url);
   build();
   if (riding) stopRiding();
+  if (flight) controls.enabled = true;
   flight = null;
   if (progress > 0.5) wash = 0; // already in town: let the colour sweep in again
   refresh();
@@ -147,7 +150,7 @@ controls.maxDistance = 135;
 controls.maxPolarAngle = 1.52;
 controls.autoRotateSpeed = 0.45;
 controls.zoomToCursor = true;
-if (debug) Object.assign(controls, { maxDistance: 900, maxPolarAngle: Math.PI });
+if (unlimited) Object.assign(controls, { maxDistance: 900, maxPolarAngle: Math.PI });
 controls.addEventListener("start", () => {
   controls.autoRotate = false;
   refresh();
@@ -228,6 +231,17 @@ function rideAlong(dt) {
   camera.quaternion.slerp(turn.setFromRotationMatrix(lookMatrix), 1 - Math.exp(-dt * 3.2));
 }
 
+// Zooming towards the ground, or sliding sideways, could otherwise take you underneath the town
+function stayAboveGround() {
+  if (unlimited) return;
+  const lift = Math.max(0, 0.5 - controls.target.y);
+  controls.target.y += lift;
+  camera.position.y = Math.max(camera.position.y + lift, 1);
+  camera.lookAt(controls.target);
+}
+
+const zoomedRightOut = () => inTown && !riding && !flight && controls.getDistance() > controls.maxDistance - 1;
+
 function flyToSight() {
   if (riding) stopRiding();
   const { x, z, w, h, d, y, inTownCentre } = current.plan.place.sight;
@@ -245,6 +259,8 @@ function flyToSight() {
     if (size < 30 && h < 16) position.set(position.x - 6, Math.max(position.y, 11), -143);
     else position.y = Math.max(position.y, 26);
   }
+  // No further than you could zoom out yourself, or the view would jump when you get there
+  position.sub(target).clampLength(0, controls.maxDistance - 5).add(target);
   flight = { t: 0, position, target, fromPosition: camera.position.clone(), fromTarget: controls.target.clone() };
   controls.autoRotate = false;
   controls.enabled = false;
@@ -298,6 +314,15 @@ function setNear(near) {
 // ── Every frame ─────────────────────────────────────────────────────────────
 
 let time = 40;
+// After a click, let go of the button or menu, so that Space and Escape go back to moving you around. Anyone using the
+// keyboard keeps their place.
+let byPointer = false;
+addEventListener("pointerdown", () => (byPointer = true), true);
+addEventListener("keydown", () => (byPointer = false), true);
+addEventListener("click", (event) => {
+  if (byPointer) event.target.closest("button")?.blur();
+});
+
 // Starts as it is in Denmark right now, unless the link says otherwise
 const chosen = rightNow();
 for (const key of ["time", "season"]) {
@@ -305,7 +330,10 @@ for (const key of ["time", "season"]) {
   const menu = $(key);
   if ([...menu.options].some((option) => option.value === wanted)) chosen[key] = wanted;
   menu.value = chosen[key];
-  menu.addEventListener("change", () => (chosen[key] = menu.value));
+  menu.addEventListener("change", () => {
+    chosen[key] = menu.value;
+    if (byPointer) menu.blur();
+  });
 }
 updateTime(chosen.time, chosen.season, 1, lights);
 
@@ -327,7 +355,10 @@ function frame(dt) {
   current.life.group.visible = colour > 0;
   if (inTown && flight) fly(dt);
   else if (inTown && riding) rideAlong(dt);
-  else if (inTown) controls.update(dt);
+  else if (inTown) {
+    controls.update(dt);
+    stayAboveGround();
+  }
 
   current.jul.visible = chosen.season === "winter";
   current.sign.visible = progress > CROSSED;
@@ -409,8 +440,8 @@ $("surprise").addEventListener("click", () => {
   visit(others[Math.floor(Math.random() * others.length)]);
 });
 addEventListener("keydown", (event) => {
-  if (event.target.closest("input, button, select")) return;
-  if (event.code === "Space") {
+  if (event.target.closest("input, select")) return;
+  if (event.code === "Space" && !event.target.closest("button")) {
     event.preventDefault();
     if (inTown) toggleRotate();
     else enter();
@@ -424,9 +455,9 @@ addEventListener("keydown", (event) => {
 // Scrolling, pinching or dragging up moves you along the way
 function push(amount) {
   goal = clamp(goal + amount, 0, 1);
-  if (goal > 0.97) goal = 1;
+  if (goal > 0.97 && amount > 0) goal = 1;
   if (goal < 0.03 && amount < 0) goal = 0;
-  pace = 2.2;
+  pace = blend > 0 ? 1 : 2.2; // on the way out of town, get in line with the sign before hurrying
   refresh();
 }
 
@@ -436,19 +467,20 @@ canvas.addEventListener(
     event.preventDefault();
     const amount = clamp(event.deltaY * (event.deltaMode ? 20 : 1) * (event.ctrlKey ? 6 : 1), -120, 120);
     if (!inTown) push(-amount * 0.0009);
-    else if (!riding && amount > 0 && controls.getDistance() > controls.maxDistance - 1) leave();
+    else if (amount > 0 && zoomedRightOut()) leave();
   },
   { passive: false }
 );
 
 const pointers = new Map();
 let pinch = 0;
+let squeezed = 0; // how far you have pinched since there was no more zooming out to do
 canvas.addEventListener("pointerdown", (event) => {
   pointers.set(event.pointerId, [event.clientX, event.clientY]);
-  pinch = 0;
+  pinch = squeezed = 0;
 });
 addEventListener("pointermove", (event) => {
-  if (inTown) return;
+  if (inTown) return pinchOutOfTown(event);
   if (event.pointerType === "mouse" && !event.buttons) {
     peekGoal.set((event.clientX / innerWidth - 0.5) * 0.9, clamp(0.62 - event.clientY / innerHeight, 0, 1) * 0.42);
     // Near the middle, line up exactly
@@ -460,8 +492,7 @@ addEventListener("pointermove", (event) => {
   const [dx, dy] = [event.clientX - was[0], event.clientY - was[1]];
   pointers.set(event.pointerId, [event.clientX, event.clientY]);
   if (pointers.size > 1) {
-    const [p, q] = [...pointers.values()];
-    const apart = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    const apart = fingersApart();
     if (pinch) push((apart - pinch) * 0.003);
     pinch = apart;
   } else {
@@ -469,6 +500,22 @@ addEventListener("pointermove", (event) => {
     if (Math.abs(dy) > Math.abs(dx)) push(-dy * 0.0016);
   }
 });
+
+function fingersApart() {
+  const [p, q] = [...pointers.values()];
+  return Math.hypot(p[0] - q[0], p[1] - q[1]);
+}
+
+function pinchOutOfTown(event) {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.set(event.pointerId, [event.clientX, event.clientY]);
+  if (pointers.size < 2) return;
+  const apart = fingersApart();
+  squeezed = pinch && zoomedRightOut() ? Math.max(0, squeezed + pinch - apart) : 0;
+  pinch = apart;
+  if (squeezed > 30) leave();
+}
+
 for (const type of ["pointerup", "pointercancel"]) {
   addEventListener(type, (event) => {
     pointers.delete(event.pointerId);

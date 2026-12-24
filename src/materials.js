@@ -16,15 +16,16 @@ export const shared = {
 
 export const WAVE_END = 270;
 
-// The plants as they are drawn are the summer ones. This turns them for spring and autumn. See GROWS in kit.js.
+// The plants as they are drawn are the summer ones. This turns them for the rest of the year. See GROWS in kit.js.
 const SEASONS = /* glsl */ `
-  uniform float uSpring, uAutumn;
+  uniform float uSpring, uAutumn, uSnow;
   vec3 inSeason(vec3 summer, float grows) {
     int kind = int(grows);
     float which = fract(grows);
     float light = dot(summer, vec3(0.3, 0.6, 0.1));
     vec3 spring = summer;
     vec3 autumn = summer;
+    vec3 winter = summer;
     if (kind == 1) {
       spring = which < 0.14 ? vec3(0.86, 0.45, 0.55) : which < 0.26 ? vec3(0.86, 0.82, 0.76) : summer * vec3(1.55, 1.6, 0.95);
       autumn = which < 0.28 ? vec3(0.72, 0.36, 0.03) : which < 0.55 ? vec3(0.6, 0.17, 0.02) : which < 0.75 ? vec3(0.36, 0.05, 0.02) : which < 0.88 ? vec3(0.27, 0.13, 0.04) : summer;
@@ -32,13 +33,15 @@ const SEASONS = /* glsl */ `
     } else if (kind == 2) {
       spring = summer * vec3(0.95, 1.22, 0.8);
       autumn = mix(summer, vec3(0.3, 0.23, 0.07), 0.45);
+      winter = mix(vec3(0.42, 0.36, 0.22), vec3(0.6, 0.6, 0.56), which); // dry and frosty
     } else if (kind == 3) {
+      winter = mix(vec3(0.3, 0.2, 0.1), vec3(0.5, 0.4, 0.26), which); // dead stalks
       autumn = mix(vec3(0.2, 0.11, 0.05), vec3(0.42, 0.28, 0.1), step(0.5, which)); // ploughed, or stubble
     } else if (kind == 4) {
       spring = vec3(0.2, 0.42, 0.07);
       autumn = vec3(0.23, 0.13, 0.06);
     }
-    return mix(mix(summer, spring, uSpring), autumn, uAutumn);
+    return mix(mix(mix(summer, spring, uSpring), autumn, uAutumn), winter, uSnow);
   }`;
 
 const REVEAL = /* glsl */ `
@@ -51,7 +54,7 @@ const REVEAL = /* glsl */ `
 
 // Adds the town's tricks to one of three.js's own materials: ink that turns to colour as the wave passes, snow on top
 // and lights at night. With `sign`, it is part of the world outside, which is always in colour.
-// `people` are not there at all until the colour comes, so nothing moves on the sign.
+// `people` are not there at all until the colour comes, so nothing moves on the sign. Nor are the Christmas decorations.
 export function townMaterial(material, { sign = false, fx = true, ink = 0, people = false } = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
@@ -84,7 +87,6 @@ export function townMaterial(material, { sign = false, fx = true, ink = 0, peopl
         ${REVEAL}
         ${SEASONS}
         uniform float uNight;
-        uniform float uSnow;
         varying vec3 vFx;
         varying float vGrows;
         varying vec3 vWorld;

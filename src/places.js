@@ -7,6 +7,7 @@
 //          river   a river through the middle, fields beyond
 //          inland  fields and woods all round
 // canal    a canal with boats through the middle of town
+// bridge   the landmark stands in the water, with a bridge to the shore
 // at       where the landmark goes: "right" or "middle" (behind the warehouse or the hall on the sign), "shore" or
 //          "water" for things by the sea, "square" for statues in the middle of town, or "wide" for things too big to
 //          hide. The landmarks themselves are built in landmarks.js
@@ -82,7 +83,7 @@ export const TOWNS = {
   "Kongens Lyngby": town("inland", "farmMuseum", "right", "Frilandsmuseet", "full of old farms and mills from all over the country"),
   Klampenborg: town("coast", "rollercoaster", "middle", "Bakken", "the world's oldest amusement park, with a wooden roller coaster from 1932"),
   Humlebæk: town("coast", "mobile", "shore", "Louisiana", "the art museum with its sculptures out by the Sound"),
-  Hillerød: town("lake", "frederiksborg", "right", "Frederiksborg Castle", "in the middle of its own lake"),
+  Hillerød: town("lake", "frederiksborg", "water", "Frederiksborg Castle", "in the middle of its own lake", { bridge: true }),
   Fredensborg: town("lake", "fredensborg", "middle", "Fredensborg Palace", "where the royal family like to spend spring and autumn"),
   Frederiksværk: town("fjord", "cannons", "middle", "the cannons", "which the town was built to make"),
   Frederikssund: town("fjord", "longship", "water", "Vikings", "who put on a play here every summer"),

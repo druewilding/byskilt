@@ -356,6 +356,40 @@ class Plots {
   }
 }
 
+// The nearest wall or roof straight to one side of a point (`way` is -1 for left and 1 for right), if there is one close by
+function wallBeside({ position }, [x, y, z], way, reach = 7) {
+  let nearest = reach;
+  for (let i = 0; i < position.length; i += 9) {
+    // Where does the line cross this triangle, seen from the side? Most are nowhere near, so rule those out first.
+    const [z1, z2, z3] = [position[i + 2] - z, position[i + 5] - z, position[i + 8] - z];
+    if ((z1 > 0 && z2 > 0 && z3 > 0) || (z1 < 0 && z2 < 0 && z3 < 0)) continue;
+    const [y1, y2, y3] = [position[i + 1] - y, position[i + 4] - y, position[i + 7] - y];
+    const [a, b, c] = [y2 * z3 - y3 * z2, y3 * z1 - y1 * z3, y1 * z2 - y2 * z1];
+    const area = a + b + c;
+    if (Math.abs(area) < 1e-6 || a * area < 0 || b * area < 0 || c * area < 0) continue;
+    const away = ((a * position[i] + b * position[i + 3] + c * position[i + 6]) / area - x) * way;
+    if (away > 0 && away < nearest) nearest = away;
+  }
+  return nearest < reach ? x + nearest * way : undefined;
+}
+
+// A string of them from x1 to x2, with the hearts themselves between `from` and `to`
+function hearts(kit, [, y, z], x1, x2, from, to) {
+  const [middle, half] = [(x1 + x2) / 2, (x2 - x1) / 2];
+  const at = (t) => [middle + t * half, y - (1 - t * t) * 0.5, z];
+  for (let i = -4; i < 4; i++) kit.beam(at(i / 4), at((i + 1) / 4), 0.05, 0x2d5a3a, PAPER);
+  for (const end of [x1, x2]) kit.box(0.16, 0.16, 0.16, end, y - 0.08, z, 0x3a3f45, { ...PAPER, ...HARD });
+  const [start, room] = [Math.max(x1, from) + 0.35, Math.min(x2, to) - Math.max(x1, from) - 0.7];
+  const count = Math.max(2, Math.round(room * 0.75));
+  for (let i = 0; i < count; i++) {
+    const [x, hy] = at((start + (room * i) / (count - 1) - middle) / half);
+    for (const s of [1, -1]) {
+      kit.blob(0.17, 0.17, 0.07, x + s * 0.12, hy - 0.25, z, s > 0 ? 0xd2232f : 0xfaf6ee, { ink: 1, glow: 0.06, snow: 0 });
+    }
+    kit.cylinder(0.02, 0.42, x, hy - 0.69, z, 0xd2232f, { ink: 1, glow: 0.05, snow: 0 }, { top: 13, sides: 6 });
+  }
+}
+
 // Where a landmark can stand and still be behind something: the warehouse on the right, or the hall in the middle
 const SHADOWS = {
   right: ((PICTOGRAM.warehouse.from + PICTOGRAM.warehouse.to) / 2) * UNIT,
@@ -430,7 +464,7 @@ export function buildTown(name) {
   };
   const standBehind = (key, order, afloat) => {
     for (const spot of order) {
-      for (let away = afloat ? 172 : 153; away < 186; away += 3) {
+      for (let away = place.bridge ? 161 : afloat ? 172 : 153; away < 186; away += 3) {
         const kit = buildLandmark(key);
         const { min, max } = kit.bounds();
         // Its nearest side goes at `away`
@@ -497,6 +531,22 @@ export function buildTown(name) {
     }
   }
 
+  // Braided paper hearts, strung over the streets for Christmas, from one house to the one opposite
+  for (const u of GAPS) {
+    let last = 0;
+    for (let away = 50; away < 136; away += 2) {
+      if (away - last < 9) continue;
+      const from = [u * away, 4.4, -away];
+      const left = wallBeside(town, from, -1);
+      const right = left !== undefined && wallBeside(town, from, 1);
+      if (!right) continue;
+      // Where the string is tied to a sloping roof, the hearts have to keep clear of the eaves
+      const lower = [from[0], 3.1, -away];
+      hearts(jul, from, left, right, wallBeside(town, lower, -1) ?? left, wallBeside(town, lower, 1) ?? right);
+      last = away;
+    }
+  }
+
   const treeSpot = [];
   for (let height = 8.5; height > 4 && !treeSpot.length; height -= 0.5) {
     treeSpot.push(...find(() => christmasTree(height), inSquare, { r: height * 0.29, into: jul, tries: 150 }));
@@ -525,22 +575,6 @@ export function buildTown(name) {
   find((r) => tree(random, r / 0.36, {}), anywhere, { r: () => random.between(1, 2.2), count: 60, tries: 4000 });
   if (place.water) {
     find(() => boat(random), inWater, { r: 2.6, count: 14, tries: 900, y: -0.55, wet: true, yaw: () => (random.chance(0.5) ? 0 : Math.PI) });
-  }
-
-  // Braided paper hearts, strung over the streets for Christmas
-  for (const u of GAPS) {
-    for (const away of [58, 79, 91, 102]) {
-      const [half, y] = [away * 0.0195, 4.1];
-      const at = (t) => [u * away + t * half, y - (1 - t * t) * 0.5, -away];
-      for (let i = -4; i < 4; i++) jul.beam(at(i / 4), at((i + 1) / 4), 0.05, 0x2d5a3a, PAPER);
-      for (const t of [-0.6, 0, 0.6]) {
-        const [x, hy, z] = at(t);
-        for (const s of [1, -1]) {
-          jul.blob(0.17, 0.17, 0.07, x + s * 0.12, hy - 0.25, z, s > 0 ? 0xd2232f : 0xfaf6ee, { ink: 1, glow: 0.06, snow: 0 });
-        }
-        jul.cylinder(0.02, 0.42, x, hy - 0.69, z, 0xd2232f, { ink: 1, glow: 0.05, snow: 0 }, { top: 13, sides: 6 });
-      }
-    }
   }
 
   land.append(buildLand(random, place));
