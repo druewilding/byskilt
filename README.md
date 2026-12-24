@@ -2,7 +2,7 @@
 
 There's a whole town hiding behind the sign that welcomes you to Danish towns.
 
-![A town behind the sign](images/byskilt-card.jpg)
+![A town behind the sign](images/og-image.jpg)
 
 See it in action: https://www.druewilding.com/byskilt/
 
