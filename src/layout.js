@@ -100,7 +100,13 @@ export function timetable(random, bikes) {
   const p = new THREE.Vector3();
   const q = new THREE.Vector3();
   const plan = (route, laps, start) => {
-    const trip = { route, speed: (route.length * laps) / LAP, start, bus: route === BUS_ROUTE, track: new Float32Array(COUNT * 4) };
+    const trip = {
+      route,
+      speed: (route.length * laps) / LAP,
+      start,
+      bus: route === BUS_ROUTE,
+      track: new Float32Array(COUNT * 4),
+    };
     for (let i = 0; i < COUNT; i++) {
       const d = start + i * STEP * trip.speed;
       route.at(d - 0.6, p);
@@ -123,7 +129,7 @@ export function timetable(random, bikes) {
   const trips = [plan(BUS_ROUTE, 1, 30)];
   for (let i = 0; i < bikes; i++) {
     const route = BIKE_ROUTES[i % BIKE_ROUTES.length];
-    const laps = Math.max(1, Math.round((route.length ? (4.2 * LAP) / route.length : 1)));
+    const laps = Math.max(1, Math.round(route.length ? (4.2 * LAP) / route.length : 1));
     for (let k = 0; k < 40; k++) {
       const trip = plan(route, laps, random() * route.length);
       if (trips.some((other) => near(other, trip) || near(trip, other))) continue;

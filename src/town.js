@@ -1,7 +1,7 @@
 import { GROWS, Kit, Skyline } from "./kit.js";
 import { buildLand, tree } from "./land.js";
-import { CANAL, EDGE, GAPS, HARD, PAPER, roadRoom, UNIT } from "./layout.js";
 import { buildLandmark } from "./landmarks.js";
+import { CANAL, EDGE, GAPS, HARD, PAPER, roadRoom, UNIT } from "./layout.js";
 import { placeFor } from "./places.js";
 
 // The pictogram on the real sign, measured from a photo: left and right edges, eaves and peak. 0 is the middle of it.
@@ -24,7 +24,10 @@ const ROWS = [
 ];
 const EXTRA_ROW = { z: -113, depth: 5.6 }; // where the canal would be, in towns without one
 
-const WALLS = [0xe9b44c, 0xd9693f, 0xb8422f, 0xf1e3c4, 0xf4efe4, 0x7fa3b5, 0xdb8f7a, 0x8fa978, 0xe7c678, 0xc65d3b, 0x5f8a9b, 0xeed9d0];
+const WALLS = [
+  0xe9b44c, 0xd9693f, 0xb8422f, 0xf1e3c4, 0xf4efe4, 0x7fa3b5, 0xdb8f7a, 0x8fa978, 0xe7c678, 0xc65d3b, 0x5f8a9b,
+  0xeed9d0,
+];
 const TILES = [0xb5472f, 0xa63d2a, 0xc2573a, 0x8f3a2b, 0x4b5058];
 const DOORS = [0x1f4e4a, 0x7a1f22, 0x24406b, 0x2f5a35, 0x3a2a22];
 const HULLS = [0xf3f0e8, 0x1f4d78, 0xb23a2c, 0x2c6b57, 0xe0a83a];
@@ -81,7 +84,8 @@ function windowRow(kit, random, w, y, z, side, { step = 1.5, size = [0.75, 1.15]
 function timbering(kit, w, h, z, side) {
   const at = z + 0.02 * side;
   const count = Math.round(w / 1.1);
-  for (let i = 0; i <= count; i++) kit.box(0.13, h, 0.08, -w / 2 + 0.07 + (i * (w - 0.14)) / count, 0, at, TIMBER, HARD);
+  for (let i = 0; i <= count; i++)
+    kit.box(0.13, h, 0.08, -w / 2 + 0.07 + (i * (w - 0.14)) / count, 0, at, TIMBER, HARD);
   for (const y of [0, h * 0.5, h - 0.13]) kit.box(w, 0.13, 0.08, 0, y, at, TIMBER, HARD);
 }
 
@@ -132,7 +136,15 @@ function boat(random) {
   const long = random.between(4, 6);
   const top = [];
   const keel = [];
-  for (const [x, z] of [[-0.5, 0.2], [-0.2, 0.25], [0.2, 0.22], [0.5, 0], [0.2, -0.22], [-0.2, -0.25], [-0.5, -0.2]]) {
+  for (const [x, z] of [
+    [-0.5, 0.2],
+    [-0.2, 0.25],
+    [0.2, 0.22],
+    [0.5, 0],
+    [0.2, -0.22],
+    [-0.2, -0.25],
+    [-0.5, -0.2],
+  ]) {
     top.push([x * long, 0.35, z * long * 0.75]);
     keel.push([x * long * 0.85, -0.6, z * long * 0.45]);
   }
@@ -186,7 +198,10 @@ function stall(random) {
     kit.quad([x, 2.1, 0.8], [x + 0.4, 2.1, 0.8], [x + 0.4, 2.6, -0.5], [x, 2.6, -0.5], i % 2 ? stripe : 0xf7f4ec);
   }
   for (let i = 0; i < 7; i++) {
-    kit.blob(0.15, 0.15, 0.15, -0.9 + i * 0.3, 1, 0.1, random.pick([0xd9693f, 0xe9b44c, 0x6d9448, 0xb8422f]), { ...HARD, grows: GROWS.nothing });
+    kit.blob(0.15, 0.15, 0.15, -0.9 + i * 0.3, 1, 0.1, random.pick([0xd9693f, 0xe9b44c, 0x6d9448, 0xb8422f]), {
+      ...HARD,
+      grows: GROWS.nothing,
+    });
   }
   return kit;
 }
@@ -211,17 +226,27 @@ export function christmasTree(height) {
 
 // A clock on the wall at z, showing the time in Denmark
 function clock(kit, y, z) {
-  const [hour, minute] = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Copenhagen", hour: "2-digit", minute: "2-digit" })
+  const [hour, minute] = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Copenhagen",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
     .format()
     .split(":")
     .map(Number);
-  const at = (turn, radius, out) => [Math.sin(turn * Math.PI * 2) * radius, y + Math.cos(turn * Math.PI * 2) * radius, z + out];
+  const at = (turn, radius, out) => [
+    Math.sin(turn * Math.PI * 2) * radius,
+    y + Math.cos(turn * Math.PI * 2) * radius,
+    z + out,
+  ];
   const disc = (radius, out, hex, fx) => {
-    for (let i = 0; i < 24; i++) kit.triangles([0, y, z + out, ...at((i + 1) / 24, radius, out), ...at(i / 24, radius, out)], hex, fx);
+    for (let i = 0; i < 24; i++)
+      kit.triangles([0, y, z + out, ...at((i + 1) / 24, radius, out), ...at(i / 24, radius, out)], hex, fx);
   };
   disc(1.15, 0.02, 0x22384f, HARD);
   disc(0.98, 0.035, 0xf8f0d8, { glow: 1, snow: 0 });
-  for (let i = 0; i < 12; i++) kit.beam(at(i / 12, 0.76, 0.04), at(i / 12, 0.9, 0.04), i % 3 ? 0.04 : 0.09, 0x22384f, HARD);
+  for (let i = 0; i < 12; i++)
+    kit.beam(at(i / 12, 0.76, 0.04), at(i / 12, 0.9, 0.04), i % 3 ? 0.04 : 0.09, 0x22384f, HARD);
   kit.beam([0, y, z + 0.045], at((hour + minute / 60) / 12, 0.5, 0.045), 0.12, 0x22384f, HARD);
   kit.beam([0, y, z + 0.05], at(minute / 60, 0.78, 0.05), 0.07, 0x22384f, HARD);
 }
@@ -266,7 +291,12 @@ function landmarks(random) {
     kit.box(w, h, w, 0, 0, -w / 2, churchWall);
     const spire = 0x5fa08a;
     const [r, tip] = [w / 2, [0, peak, -w / 2]];
-    const corner = [[-r, h, 0], [r, h, 0], [r, h, -w], [-r, h, -w]];
+    const corner = [
+      [-r, h, 0],
+      [r, h, 0],
+      [r, h, -w],
+      [-r, h, -w],
+    ];
     corner.forEach((p, i) => kit.triangles([...p, ...corner[(i + 1) % 4], ...tip], spire, { snow: 0.25 }));
     // The same clock on all four sides: turn the tower round and build it again
     const u = ((PICTOGRAM.tower.from + PICTOGRAM.tower.to) / 2) * UNIT;
@@ -286,11 +316,24 @@ function landmarks(random) {
     kit.box(w, h, d, 0, 0, -d / 2, wall);
     const [l, r, inset] = [-w / 2 + up(17), w / 2 - up(11), d * 0.3];
     const roof = random.pick(TILES);
-    const low = [[-w / 2, h, 0], [w / 2, h, 0], [w / 2, h, -d], [-w / 2, h, -d]];
-    const high = [[l, peak, -inset], [r, peak, -inset], [r, peak, -d + inset], [l, peak, -d + inset]];
+    const low = [
+      [-w / 2, h, 0],
+      [w / 2, h, 0],
+      [w / 2, h, -d],
+      [-w / 2, h, -d],
+    ];
+    const high = [
+      [l, peak, -inset],
+      [r, peak, -inset],
+      [r, peak, -d + inset],
+      [l, peak, -d + inset],
+    ];
     low.forEach((p, i) => kit.quad(p, low[(i + 1) % 4], high[(i + 1) % 4], high[i], roof));
     kit.quad(...high, roof);
-    for (const [z, side] of [[0, 1], [-d, -1]]) {
+    for (const [z, side] of [
+      [0, 1],
+      [-d, -1],
+    ]) {
       windowRow(kit, random, w - 0.4, 0.9, z, side, { step: 1.55, size: [0.85, 1.45], door: true });
       windowRow(kit, random, w - 0.4, 3.4, z, side, { step: 1.55, size: [0.85, 1.6] });
     }
@@ -323,7 +366,10 @@ function landmarks(random) {
     kit.box(w, h, d, 0, 0, -d / 2, wall);
     kit.roof(w, peak - h, d, 0, h, -d / 2, random.pick([0x4b5058, 0x8f3a2b]), wall, FLUSH);
     const hatch = random.pick([0x2f5a35, 0x24406b, 0x1f4e4a]);
-    for (const [z, side] of [[0, 1], [-d, -1]]) {
+    for (const [z, side] of [
+      [0, 1],
+      [-d, -1],
+    ]) {
       for (let y = 0.4; y < peak - 2.4; y += 2.35) {
         kit.box(1.3, 1.8, 0.1, 0, y, z, hatch, HARD);
         // As many windows as fit under the slope of the gable
@@ -384,7 +430,11 @@ function hearts(kit, [, y, z], x1, x2, from, to) {
   for (let i = 0; i < count; i++) {
     const [x, hy] = at((start + (room * i) / (count - 1) - middle) / half);
     for (const s of [1, -1]) {
-      kit.blob(0.17, 0.17, 0.07, x + s * 0.12, hy - 0.25, z, s > 0 ? 0xd2232f : 0xfaf6ee, { ink: 1, glow: 0.06, snow: 0 });
+      kit.blob(0.17, 0.17, 0.07, x + s * 0.12, hy - 0.25, z, s > 0 ? 0xd2232f : 0xfaf6ee, {
+        ink: 1,
+        glow: 0.06,
+        snow: 0,
+      });
     }
     kit.cylinder(0.02, 0.42, x, hy - 0.69, z, 0xd2232f, { ink: 1, glow: 0.05, snow: 0 }, { top: 13, sides: 6 });
   }
@@ -434,7 +484,11 @@ export function buildTown(name) {
   // One-offs: try spots until one is hidden, out of the traffic and not on top of something else. `r` is how much room
   // it needs all round.
   const obstacles = [];
-  const find = (make, spot, { r = 1, tries = 500, yaw = () => 0, y = 0, into, count = 1, apart = 0, wet = false } = {}) => {
+  const find = (
+    make,
+    spot,
+    { r = 1, tries = 500, yaw = () => 0, y = 0, into, count = 1, apart = 0, wet = false } = {}
+  ) => {
     const found = [];
     for (let i = 0; i < tries && found.length < count; i++) {
       const [x, z] = spot();
@@ -460,7 +514,15 @@ export function buildTown(name) {
   const seen = (kit, inTownCentre = false) => {
     const box = kit.bounds();
     const [x, z] = [(box.min.x + box.max.x) / 2, (box.min.z + box.max.z) / 2];
-    return { x, z, y: Math.max(0, box.min.y), w: box.max.x - box.min.x, d: box.max.z - box.min.z, h: box.max.y, inTownCentre };
+    return {
+      x,
+      z,
+      y: Math.max(0, box.min.y),
+      w: box.max.x - box.min.x,
+      d: box.max.z - box.min.z,
+      h: box.max.y,
+      inTownCentre,
+    };
   };
   const standBehind = (key, order, afloat) => {
     for (const spot of order) {
@@ -471,7 +533,9 @@ export function buildTown(name) {
         if (settle(kit, SHADOWS[spot] * away - (min.x + max.x) / 2, -away - max.z, 0, afloat ? -0.7 : 0)) return kit;
       }
     }
-    const kit = buildLandmark(key).toPaper().shift(SHADOWS[order[0]] * 165, afloat ? -0.7 : 0, -165);
+    const kit = buildLandmark(key)
+      .toPaper()
+      .shift(SHADOWS[order[0]] * 165, afloat ? -0.7 : 0, -165);
     land.append(kit);
     return kit;
   };
@@ -487,8 +551,16 @@ export function buildTown(name) {
   } else if (at === "square" || at === "river") {
     let kit;
     const make = () => (kit = buildLandmark(landmark));
-    const spots_ = at === "square" ? find(make, inSquare, { r: 1.6, tries: 1500 }) : find(make, () => [inWater()[0], -113], { r: 3.2, y: -0.7, wet: true, tries: 1500 });
-    if (!spots_.length) land.append(make().toPaper().shift(at === "square" ? 8 : 30, at === "square" ? 0 : -0.7, at === "square" ? -51 : -113));
+    const spots_ =
+      at === "square"
+        ? find(make, inSquare, { r: 1.6, tries: 1500 })
+        : find(make, () => [inWater()[0], -113], { r: 3.2, y: -0.7, wet: true, tries: 1500 });
+    if (!spots_.length)
+      land.append(
+        make()
+          .toPaper()
+          .shift(at === "square" ? 8 : 30, at === "square" ? 0 : -0.7, at === "square" ? -51 : -113)
+      );
     place.sight = seen(kit, true);
   } else {
     const kit = standBehind(landmark, at === "middle" ? ["middle", "right"] : ["right", "middle"], at === "water");
@@ -506,7 +578,9 @@ export function buildTown(name) {
   // Terraces of houses. Go along each street trying the tallest house that stays hidden, then lower ones.
   const chimneys = [];
   let houses = 0;
-  const heights = [2, 3, 3, 4].map((floors) => (style.floors === 4 ? Math.max(3, floors) : Math.min(style.floors ?? 4, floors)));
+  const heights = [2, 3, 3, 4].map((floors) =>
+    style.floors === 4 ? Math.max(3, floors) : Math.min(style.floors ?? 4, floors)
+  );
   for (const { z, depth } of place.water ? ROWS : [...ROWS, EXTRA_ROW]) {
     let x = -EDGE * -z + 3;
     while (x < EDGE * -z - 3) {
@@ -514,12 +588,19 @@ export function buildTown(name) {
       const tallest = random.pick(heights);
       let built = false;
       for (let floors = tallest; floors >= 1 && !built; floors--) {
-        const plan = { w: floors === 1 ? Math.min(w, 5.5) : w, d: depth - random.between(0, 0.6), floors, pitch: random.between(1.7, 2.7) };
+        const plan = {
+          w: floors === 1 ? Math.min(w, 5.5) : w,
+          d: depth - random.between(0, 0.6),
+          floors,
+          pitch: random.between(1.7, 2.7),
+        };
         const centre = x + plan.w / 2;
         if (!skyline.hides(houseOutline(plan).shift(centre, 0, z))) continue;
         town.append(house(random, plan, style).shift(centre, 0, z));
         const h = floors * STOREY + 0.3 + plan.pitch;
-        const chimney = new Kit().box(0.6, 1.5, 0.6, 0, h - 0.8, 0, 0x9c4a35).box(0.7, 0.15, 0.7, 0, h + 0.7, 0, 0x5d5a57);
+        const chimney = new Kit()
+          .box(0.6, 1.5, 0.6, 0, h - 0.8, 0, 0x9c4a35)
+          .box(0.7, 0.15, 0.7, 0, h + 0.7, 0, 0x5d5a57);
         const cx = centre + random.between(-0.3, 0.3) * plan.w;
         if (settle(chimney, cx, z)) chimneys.push([cx, h + 0.9, z]);
         plots.take(centre, z, plan.w, depth);
@@ -551,7 +632,8 @@ export function buildTown(name) {
   for (let height = 8.5; height > 4 && !treeSpot.length; height -= 0.5) {
     treeSpot.push(...find(() => christmasTree(height), inSquare, { r: height * 0.29, into: jul, tries: 150 }));
   }
-  const flagpole = () => new Kit().cylinder(0.07, 6.6, 0, 0, 0, FRAME, HARD, { sides: 6 }).blob(0.14, 0.14, 0.14, 0, 6.6, 0, 0xe0b040, HARD);
+  const flagpole = () =>
+    new Kit().cylinder(0.07, 6.6, 0, 0, 0, FRAME, HARD, { sides: 6 }).blob(0.14, 0.14, 0.14, 0, 6.6, 0, 0xe0b040, HARD);
   const flags = find(flagpole, anywhere, { r: 0.4, count: 9, tries: 1500, apart: 12 }).map(([x, z]) => [x, 6.4, z]);
   find(hotDogWagon, inSquare, { r: 1.8 });
   find(() => stall(random), inSquare, { r: 1.5, count: 5, yaw: () => random.between(-0.2, 0.2) });
@@ -574,9 +656,32 @@ export function buildTown(name) {
   const lamps = find(lampPost, anywhere, { r: 0.35, count: 60, tries: 4000, apart: 6 });
   find((r) => tree(random, r / 0.36, {}), anywhere, { r: () => random.between(1, 2.2), count: 60, tries: 4000 });
   if (place.water) {
-    find(() => boat(random), inWater, { r: 2.6, count: 14, tries: 900, y: -0.55, wet: true, yaw: () => (random.chance(0.5) ? 0 : Math.PI) });
+    find(() => boat(random), inWater, {
+      r: 2.6,
+      count: 14,
+      tries: 900,
+      y: -0.55,
+      wet: true,
+      yaw: () => (random.chance(0.5) ? 0 : Math.PI),
+    });
   }
 
   land.append(buildLand(random, place));
-  return { place, town, jul, land, landmarks: landmarkKit, skyline, obstacles, strolls, chimneys, flags, lamps, houses, spots, treeSpot: treeSpot[0], random };
+  return {
+    place,
+    town,
+    jul,
+    land,
+    landmarks: landmarkKit,
+    skyline,
+    obstacles,
+    strolls,
+    chimneys,
+    flags,
+    lamps,
+    houses,
+    spots,
+    treeSpot: treeSpot[0],
+    random,
+  };
 }

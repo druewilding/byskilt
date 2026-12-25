@@ -1,6 +1,6 @@
 import * as THREE from "three";
-import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { FontLoader } from "three/addons/loaders/FontLoader.js";
 
 import { grassGeometry } from "./land.js";
 import { makeFalling, makeLife } from "./life.js";
@@ -44,7 +44,10 @@ for (const sky of [outsideSky, insideSky]) {
 }
 outside.add(outsideSky, makeRoadside());
 
-const water = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2).translate(0, -0.75, -400), waterMaterial());
+const water = new THREE.Mesh(
+  new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2).translate(0, -0.75, -400),
+  waterMaterial()
+);
 const landMaterial = lambert();
 const julMaterial = lambert({}, { people: true }); // no decorations on the sign
 const falling = { snow: makeFalling(), autumn: makeFalling({ leaves: true }) };
@@ -133,12 +136,22 @@ const left = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion()
 
 const HOME_TARGET = new THREE.Vector3(0, 6, -92);
 const path = new THREE.CatmullRomCurve3(
-  [[0, 0, 0], [0, 0.02, -2], [0, 0.3, -4.5], [0, 1.6, -14], [-3, 6, -24], [-15, 17, -30], [-34, 30, -32]].map((p) => new THREE.Vector3(...p)),
+  [
+    [0, 0, 0],
+    [0, 0.02, -2],
+    [0, 0.3, -4.5],
+    [0, 1.6, -14],
+    [-3, 6, -24],
+    [-15, 17, -30],
+    [-34, 30, -32],
+  ].map((p) => new THREE.Vector3(...p)),
   false,
   "centripetal"
 );
 const gaze = new THREE.CatmullRomCurve3(
-  [[0, 0, -100], [0, 0.02, -100], [0, 0.5, -100], [0, 3, -95], [0, 5, -92], [0, 6, -92], HOME_TARGET.toArray()].map((p) => new THREE.Vector3(...p))
+  [[0, 0, -100], [0, 0.02, -100], [0, 0.5, -100], [0, 3, -95], [0, 5, -92], [0, 6, -92], HOME_TARGET.toArray()].map(
+    (p) => new THREE.Vector3(...p)
+  )
 );
 const CROSSED = 0.42; // by now you are well through the panel
 
@@ -260,7 +273,10 @@ function flyToSight() {
     else position.y = Math.max(position.y, 26);
   }
   // No further than you could zoom out yourself, or the view would jump when you get there
-  position.sub(target).clampLength(0, controls.maxDistance - 5).add(target);
+  position
+    .sub(target)
+    .clampLength(0, controls.maxDistance - 5)
+    .add(target);
   flight = { t: 0, position, target, fromPosition: camera.position.clone(), fromTarget: controls.target.clone() };
   controls.autoRotate = false;
   controls.enabled = false;
@@ -351,7 +367,10 @@ function frame(dt) {
   shared.uWave.value = Math.min(spread * WAVE_END, wash);
   const colour = shared.uWave.value / WAVE_END;
 
-  current.life.update(time, { smokiness: smoothstep(colour, 0.7, 1), lamplight: light.night * smoothstep(colour, 0.6, 1) });
+  current.life.update(time, {
+    smokiness: smoothstep(colour, 0.7, 1),
+    lamplight: light.night * smoothstep(colour, 0.6, 1),
+  });
   current.life.group.visible = colour > 0;
   if (inTown && flight) fly(dt);
   else if (inTown && riding) rideAlong(dt);
@@ -540,9 +559,24 @@ new FontLoader().load(
     document.body.classList.add("ready");
     if (debug) {
       window.byskilt = {
-        THREE, camera, controls, renderer, inside, outside, frame, shared,
-        get current() { return current; },
-        jump(to) { goal = progress = to; if (to < 1) { inTown = false; controls.enabled = false; } },
+        THREE,
+        camera,
+        controls,
+        renderer,
+        inside,
+        outside,
+        frame,
+        shared,
+        get current() {
+          return current;
+        },
+        jump(to) {
+          goal = progress = to;
+          if (to < 1) {
+            inTown = false;
+            controls.enabled = false;
+          }
+        },
       };
       if (params.get("debug") === "still") return;
     }

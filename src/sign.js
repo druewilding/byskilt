@@ -1,4 +1,5 @@
 import * as THREE from "three";
+
 import { GROWS, Kit, plant } from "./kit.js";
 import { lambert } from "./materials.js";
 
@@ -82,7 +83,10 @@ export function makeSign(name, font, { portal = false, skyline, ground }) {
 
   const steel = lambert({ vertexColors: false, color: 0xa9b0b4 }, { sign: true, fx: false });
   const outline = roundedRect(0.13, 0.27).getSpacedPoints(160).slice(0, -1);
-  const path = new THREE.CatmullRomCurve3(outline.map((p) => new THREE.Vector3(p.x, p.y, -0.02)), true);
+  const path = new THREE.CatmullRomCurve3(
+    outline.map((p) => new THREE.Vector3(p.x, p.y, -0.02)),
+    true
+  );
   group.add(new THREE.Mesh(new THREE.TubeGeometry(path, 200, 0.062, 12, true), steel));
 
   const kit = new Kit();
@@ -115,7 +119,7 @@ export function makeRoadside() {
   kit.patch(3, -900, 4.3, 30, floor + 0.12, 0xa4543f, { snow: 0.3 });
   for (let z = 20; z > -200; z -= 4) kit.patch(7.43, z - 1.8, 7.57, z, floor + 0.16, 0xf7f4ec, { snow: 0.2 });
   let seed = 7;
-  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // Hedges on the horizon
   for (let i = 0; i < 170; i++) {
     const [x, z, s] = [(random() - 0.5) * 420, -125 - random() * 60, 3 + random() * 5];
@@ -134,7 +138,10 @@ export function makeRoadside() {
     const y = floor;
     const green = [0x5d8a35, 0x7aa548, 0x8db555][i % 3];
     const tip = [x + lean, y + h, z];
-    kit.triangles([x - w, y, z, x + w, y, z, ...tip], flower ? [0xf5dc3c, 0xe6c82a, 0xfbe75a][i % 3] : green, { snow: 0, grows: plant(flower ? GROWS.flowers : GROWS.grass, i) });
+    kit.triangles([x - w, y, z, x + w, y, z, ...tip], flower ? [0xf5dc3c, 0xe6c82a, 0xfbe75a][i % 3] : green, {
+      snow: 0,
+      grows: plant(flower ? GROWS.flowers : GROWS.grass, i),
+    });
   }
   const mesh = new THREE.Mesh(kit.geometry(), lambert({ side: THREE.DoubleSide }, { sign: true }));
   group.add(mesh);
