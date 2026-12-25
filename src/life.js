@@ -1,4 +1,5 @@
 import * as THREE from "three";
+
 import { Kit } from "./kit.js";
 import { BUS_ROUTE, HARD, SHORE, timetable } from "./layout.js";
 import { lambert, shared } from "./materials.js";
@@ -81,7 +82,10 @@ function offshore(mesh, updates, place) {
     const angle = (i * Math.PI * 2) / 3;
     const [c, s] = [Math.cos(angle), Math.sin(angle)];
     const tip = [c * 15, s * 15, 0];
-    const [p, q] = [[-s * 0.55 + c, c * 0.55 + s, 0], [s * 0.55 + c, -c * 0.55 + s, 0]];
+    const [p, q] = [
+      [-s * 0.55 + c, c * 0.55 + s, 0],
+      [s * 0.55 + c, -c * 0.55 + s, 0],
+    ];
     rotorKit.triangles([...p, ...q, ...tip, ...q, ...p, ...tip], 0xf2f4f5, { ink: 1, snow: 0 });
   }
   const rotor = rotorKit.blob(0.8, 0.8, 0.8, 0, 0, 0, 0xf2f4f5, { ink: 1, snow: 0 }).geometry();
@@ -97,7 +101,8 @@ function offshore(mesh, updates, place) {
   const ferryKit = new Kit().box(26, 3, 6, 0, -0.6, 0, 0x24406b, paper).box(23, 3, 5.6, -0.5, 2.4, 0, 0xf7f4ec, paper);
   ferryKit.box(14, 2, 4.8, 1, 5.4, 0, 0xf7f4ec, paper).box(2.4, 3, 2.4, -5, 7.4, 0, 0xc8202f, paper);
   for (const s of [1, -1]) {
-    for (let x = -10; x < 11; x += 1.6) ferryKit.box(0.9, 0.7, 0.05, x, 3.7, s * 2.82, 0x34495a, { ink: 1, glow: 1.2, snow: 0 });
+    for (let x = -10; x < 11; x += 1.6)
+      ferryKit.box(0.9, 0.7, 0.05, x, 3.7, s * 2.82, 0x34495a, { ink: 1, glow: 1.2, snow: 0 });
   }
   // Where there is a point of sand in the way, the ferry goes round the end of it
   const lane = SHORE - (place.spit ? 194 : 84);
@@ -148,7 +153,11 @@ export function makeLife(town) {
     const phase = random() * 7;
     updates.push((time) => {
       const t = time * speed + phase;
-      figure.position.set(x + Math.asin(Math.sin(t)) * (2 / Math.PI) * reach, 0.1 + Math.abs(Math.sin(time * 6 + phase)) * 0.05, z);
+      figure.position.set(
+        x + Math.asin(Math.sin(t)) * (2 / Math.PI) * reach,
+        0.1 + Math.abs(Math.sin(time * 6 + phase)) * 0.05,
+        z
+      );
       figure.rotation.y = (Math.cos(t) > 0 ? 1 : -1) * (Math.PI / 2);
     });
   }
@@ -195,7 +204,12 @@ export function makeLife(town) {
     kit.triangles(wing(1), 0x22242a, HARD).triangles(wing(-1), 0x22242a, HARD);
     const bird = new THREE.Mesh(kit.geometry(), clothMaterial);
     group.add(bird);
-    const [r, h, speed, phase] = [random.between(3, 7), random.between(-5, 0.6), random.between(0.35, 0.7), random() * 7];
+    const [r, h, speed, phase] = [
+      random.between(3, 7),
+      random.between(-5, 0.6),
+      random.between(0.35, 0.7),
+      random() * 7,
+    ];
     updates.push((time) => {
       const t = time * speed + phase;
       bird.position.set(
@@ -216,7 +230,10 @@ export function makeLife(town) {
     const kit = new Kit();
     for (let k = 0; k < 6; k++) {
       const s = random.between(4, 9);
-      kit.blob(s * 1.5, s * 0.6, s, (k - 2.5) * 6, random.between(0, 2), random.between(-4, 4), 0xffffff, { ink: 1, snow: 0 });
+      kit.blob(s * 1.5, s * 0.6, s, (k - 2.5) * 6, random.between(0, 2), random.between(-4, 4), 0xffffff, {
+        ink: 1,
+        snow: 0,
+      });
     }
     const cloud = new THREE.Mesh(kit.geometry(), cloudMaterial);
     const [x, y, z] = [random.between(-330, 330), random.between(62, 95), random.between(-420, 60)];
@@ -225,10 +242,19 @@ export function makeLife(town) {
   }
 
   // Chimney smoke, which only shows once there is colour
-  const smokeMaterial = new THREE.MeshLambertMaterial({ color: 0xe6e8ec, transparent: true, opacity: 0, depthWrite: false });
+  const smokeMaterial = new THREE.MeshLambertMaterial({
+    color: 0xe6e8ec,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
   const PUFFS = 9;
   const stacks = town.chimneys.filter((_, i) => i % 3 === 0).slice(0, 14);
-  const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), smokeMaterial, Math.max(1, stacks.length * PUFFS));
+  const smoke = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 1),
+    smokeMaterial,
+    Math.max(1, stacks.length * PUFFS)
+  );
   smoke.frustumCulled = false;
   group.add(smoke);
   const puff = new THREE.Matrix4();
@@ -267,7 +293,11 @@ export function makeLife(town) {
         gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * pow(max(0.0, 1.0 - d), 2.0) * uGlow, 1.0);
       }`,
   });
-  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2), poolMaterial, Math.max(1, town.lamps.length));
+  const pools = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2),
+    poolMaterial,
+    Math.max(1, town.lamps.length)
+  );
   town.lamps.forEach(([x, z], i) => pools.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.16 + i * 0.0004, z)));
   pools.frustumCulled = false;
   group.add(pools);
@@ -287,7 +317,13 @@ export function makeFalling({ leaves = false } = {}) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
   const material = new THREE.ShaderMaterial({
-    uniforms: { uNight: shared.uNight, uTime: { value: 0 }, uAmount: { value: 0 }, uScale: { value: 1 }, uBox: { value: 90 } },
+    uniforms: {
+      uNight: shared.uNight,
+      uTime: { value: 0 },
+      uAmount: { value: 0 },
+      uScale: { value: 1 },
+      uBox: { value: 90 },
+    },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
