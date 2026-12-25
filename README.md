@@ -38,10 +38,19 @@ Space pauses the rotation, and Escape goes back.
 
 ## Running it
 
-There is no build step. Serve the folder and open it:
-
 ```sh
-python3 -m http.server
+npm install
+npm run dev
 ```
+
+Then open http://localhost:6683. The port is "BS" in ASCII, for BySkilt.
+
+There is no build step while you work on it: the page runs straight from the source. `npm run build` only copies the site into `dist`, for GitHub Pages.
+
+Before opening a pull request, `npm run lint` and `npm run format` tidy the code. The same checks run on every pull request.
+
+## Releasing
+
+Run **Release please** from the Actions tab, and merge the pull request it opens. That makes the release, which deploys itself.
 
 Made with [three.js](https://threejs.org/) and [klods-css](https://www.druewilding.com/klods/), both loaded from a CDN.
